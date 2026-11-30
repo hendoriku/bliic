@@ -18,6 +18,45 @@
     <link rel="icon" href="%BASE_URL%favicon.png" type="image/png" sizes="512x512" />
     <link rel="alternate icon" href="%BASE_URL%favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://diofis.net/#organization",
+      "name": "Diofis Enterprise",
+      "legalName": "PT Data Infra Ekselen",
+      "url": "https://diofis.net"
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://bliic.diofis.net/#organization",
+      "name": "Bli.ip",
+      "url": "https://bliic.diofis.net/",
+      "parentOrganization": {
+        "@id": "https://diofis.net/#organization"
+      }
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://bliic.diofis.net/#application",
+      "name": "Bli.ic",
+      "alternateName": "Bli.ic by Babelii",
+      "url": "https://bliic.diofis.net/",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web",
+      "description": "Kalkulator untuk membandingkan paket data dan voucher internet.",
+      "provider": {
+        "@id": "https://bliic.diofis.net/#organization"
+      },
+      "publisher": {
+        "@id": "https://bliic.diofis.net/#organization"
+      }
+    }
+  ]
+}
+</script>
   </head>
   <body>
     <div id="root"></div>
