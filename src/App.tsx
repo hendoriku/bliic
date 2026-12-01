@@ -11,6 +11,7 @@ import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
 import { recommend, type Need } from "./recommend.ts";
+import { CostPlanner } from "./planner/CostPlanner.tsx";
 import { Explorer } from "./explorer/Explorer.tsx";
 import { OperatorAdvisor } from "./OperatorAdvisor.tsx";
 import { Wizard } from "./Wizard.tsx";
@@ -314,6 +315,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
 
   return (
     <section>
+      <CostPlanner items={items} />
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>Budget maksimum (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />

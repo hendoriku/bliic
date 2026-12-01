@@ -52,3 +52,6 @@ Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu
 Browser smoke (set `CHROME_BIN` if Chrome is not on PATH): `npm run build && npm run test:browser`. Uses an isolated synthetic catalogue and does not contact the production API.
 
 For controlled release acceptance, see [release runbook](docs/engineering/release-runbook.md). `npm run acceptance:api` performs at most two read-only GET requests, without writing fixtures or placing orders.
+
+## Product development
+See [product roadmap](docs/product/roadmap.md). In Rekomendasi, the optional cost simulator estimates whole repeat-purchase cost from daily GB and a 7/30/90-day horizon using the existing catalogue; operator restrictions and actual prices can differ.

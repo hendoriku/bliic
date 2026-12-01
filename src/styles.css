@@ -288,3 +288,17 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .progress div, .tbtn { transition: none; }
 }
+
+/* Cost planner: compact, opt-in section; use existing light/dark tokens. */
+.cost-planner { margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cost-planner > summary { cursor: pointer; padding: 14px; font-weight: 650; color: var(--brand); }
+.cost-planner > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 12px; }
+.planner-body { padding: 0 14px 14px; }
+.planner-body .form { padding: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.planner-muted { margin: 8px 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.planner-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.planner-result { min-width: 0; border: 1px solid var(--line); padding: 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.planner-result-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--muted); font-size: 12px; }
+.planner-result h3 { margin: 8px 0; font-size: 15px; }
+.planner-price { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.planner-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }

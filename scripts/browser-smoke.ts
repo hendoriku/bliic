@@ -118,6 +118,12 @@ try {
   await check("safe checkout link", "!!document.querySelector('a[data-buy-link][href^=\"https://babelii.diofis.net/guest/order?product_code=SMOKE\"]')");
   await evaluate("document.querySelector('#tab-katalog').focus(); document.querySelector('#tab-katalog').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
   await check("keyboard tab navigation", "document.activeElement?.id === 'tab-rekomendasi' && document.querySelector('#active-panel').getAttribute('aria-labelledby') === 'tab-rekomendasi' && !!document.querySelector('.form')");
+  await evaluate("document.querySelector('.cost-planner summary').click(); true");
+  await check("cost simulation default results", "document.querySelectorAll('[data-plan-cost]').length === 3 && Number(document.querySelector('[data-plan-cost]').dataset.planCost) === 30000");
+  await evaluate("const e=document.querySelector('#planner-budget'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1'); e.dispatchEvent(new Event('input',{bubbles:true})); true");
+  await check("cost simulation hard total budget", "document.querySelector('.planner-body [role=status]')?.textContent.includes('Tidak ada paket') && document.querySelectorAll('[data-plan-cost]').length === 0");
+  await evaluate("const e=document.querySelector('#planner-budget'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,''); e.dispatchEvent(new Event('input',{bubbles:true})); true");
+  await check("cost simulation restores and reuses catalogue", "document.querySelectorAll('[data-plan-cost]').length === 3 && window.__bliicSmoke.calls === 1");
   await evaluate("document.querySelector('#tab-bantu').click(); true");
   await check("wizard rendering", "!!document.querySelector('[role=progressbar]')");
   await evaluate("document.querySelector('#tab-operator').click(); true");
