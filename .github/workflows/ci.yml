@@ -23,6 +23,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        id: npm_install
       - run: npm test
       - run: npm run build
       - run: npm run verify:dist
@@ -35,6 +36,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile Android debug APK and instrumentation APK
         working-directory: android
-        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Audit npm dependencies (including build tooling)
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' }}
         run: npm audit --audit-level=high

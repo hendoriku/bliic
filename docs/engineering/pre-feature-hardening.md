@@ -53,6 +53,12 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - PWA manifest verification, explicit documentation of offline cold-start limitation; no service worker added in this feature freeze.
 - CI pending. Remaining: actual audit output, browser/device tests, performance baseline and production release approval.
 
+## Batch 5.1 — CI failure triage
+- Run 46736612026: 115/115 tests passed, web production build, dist checks and Capacitor sync passed. Main JS 317.64 kB (100.48 kB gzip), CSS 16.75 kB (4.18 kB gzip), total dist 452496 bytes (without optional font download).
+- Gradle failed in the generated Cordova library's own instrumentation test task: kotlin-stdlib 1.8.22 conflicts with jdk7/jdk8 1.6.21. Unqualified root tasks selected instrumentation tasks in all modules, beyond the application's test scope.
+- Select :app:assembleDebug and :app:assembleDebugAndroidTest explicitly. Keep the app instrumentation compile gate; no global Kotlin version override or suppression. Third-party library instrumentation conflict recorded separately; if app scope still fails, inspect its dependency graph before alignment.
+- npm audit executes after a successful npm ci even if a later independent check fails. No merge or deployment. New CI pending.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).
