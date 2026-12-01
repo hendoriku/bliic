@@ -66,6 +66,12 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - Classify cumulative PR diff conservatively: docs-only skips installs/builds; app/build changes include Android; dependency/workflow changes include audit. Ready-for-review runs full gate. Same-repo PR can write its scoped Gradle cache, foreign fork remains read-only. Existing production workflows untouched.
 - No merge or deployment. New CI pending.
 
+## Batch 5.3 — reviewed lockfile remediation
+- Run 46737711632: all web checks, app debug APK and app instrumentation APK compilation passed. Audit of old lockfile failed with 1 critical and 5 moderate.
+- Applied exact npm-generated lockfile patch from that run, validating every diff context against previous head. Changes only in development dependencies: Capacitor CLI 8.5.3 to 8.6.3, cross-spawn 7.0.6 to 7.1.2, glob 13.0.6 to 13.0.7, xcode 3.0.1 to 4.0.0 (transitive), removal of uuid 7.0.3. No direct manifest or runtime dependency changes.
+- Candidate audit reported two remaining moderate issues (glob and minimatch); record rather than force a major-version upgrade. High/critical gate retained. Removed temporary lockfile diagnostic. New CI must validate install, tests, builds and audit before release.
+- Android device execution, browser integration, final deployment approval still outstanding. No merge or deployment.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

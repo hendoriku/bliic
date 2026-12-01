@@ -96,11 +96,3 @@ jobs:
         id: audit
         if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && steps.scope.outputs.audit == 'true' }}
         run: npm audit --audit-level=high
-      # Temporary diagnostic, no repository write. Remove after reviewed lockfile remediation.
-      - name: Resolve candidate security lockfile patch
-        if: ${{ !cancelled() && steps.audit.outcome == 'failure' }}
-        shell: bash
-        run: |
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          git diff -- package.json package-lock.json
-          echo "::notice::Candidate patch requires review and commit; audit failure remains blocking."
