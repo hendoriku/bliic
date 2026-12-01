@@ -1,28 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { IbpItem } from "../api/ibp.ts";
 import { comparableQuota } from "../domain/comparable.ts";
 import { gb, rupiah } from "../format.ts";
 import { simulateQuotaScenario } from "./scenario.ts";
 
-export function QuotaScenario({ items }: { items: readonly IbpItem[] }) {
+type ScenarioSeed={code:string;daily:string;horizon:string;revision:number};
+export function QuotaScenario({ items,recommended,seed }: { items: readonly IbpItem[]; recommended:readonly IbpItem[]; seed:ScenarioSeed|null }) {
   const [open,setOpen]=useState(false);
-  return <details className="cost-planner quota-scenario" onToggle={e=>setOpen(e.currentTarget.open)}>
+  useEffect(()=>{if(seed) setOpen(true)},[seed]);
+  return <details className="cost-planner quota-scenario" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>Uji sensitivitas kuota</summary>
-    {open && <ScenarioForm items={items}/>}
+    {open && <ScenarioForm key={seed?.revision??0} items={items} recommended={recommended} seed={seed}/>}
   </details>;
 }
-function ScenarioForm({items}:{items:readonly IbpItem[]}) {
-  const [code,setCode]=useState("");
+function ScenarioForm({items,recommended,seed}:{items:readonly IbpItem[];recommended:readonly IbpItem[];seed:ScenarioSeed|null}) {
+  const [code,setCode]=useState(seed?.code??"");
   const [share,setShare]=useState("");
-  const [daily,setDaily]=useState("1");
-  const [horizon,setHorizon]=useState("30");
-  const eligible=items.filter(i=>comparableQuota(i,1));
+  const [daily,setDaily]=useState(seed?.daily??"1");
+  const [horizon,setHorizon]=useState(seed?.horizon??"30");
+  const fromPlanner=seed&&items.find(i=>i.code===seed.code);
+  const options=fromPlanner&&!recommended.some(i=>i.code===fromPlanner.code)?[...recommended,fromPlanner]:recommended;
+  const eligible=options.filter(i=>comparableQuota(i,1));
   const selected=eligible.find(i=>i.code===code);
   const result=selected&&share!==""?simulateQuotaScenario(selected,{dailyGb:Number(daily),horizonDays:Number(horizon),usablePercent:Number(share)}):null;
   return <div className="planner-body">
     <p className="planner-muted">Kuota katalog belum membuktikan kuota yang bebas digunakan untuk kebutuhan Anda. Uji dampak biaya bila hanya sebagian kuota katalog bisa dipakai. Pilih sendiri persentase; ini bukan hasil pemeriksaan voucher.</p>
     <form className="form" onSubmit={e=>e.preventDefault()}>
-      <label>Paket dari rekomendasi
+      <label>Paket dari rekomendasi atau simulator biaya
         <select id="quota-scenario-package" value={selected?.code??""} onChange={e=>setCode(e.target.value)}>
           <option value="">Pilih paket</option>
           {eligible.map(i=><option key={i.code} value={i.code}>{i.name} · {rupiah(i.price)}</option>)}
@@ -35,14 +39,15 @@ function ScenarioForm({items}:{items:readonly IbpItem[]}) {
         </select>
       </label>
       <label>Pemakaian per hari (GB)
-        <input type="number" min="0.1" max="100" step="0.1" inputMode="decimal" value={daily} onChange={e=>setDaily(e.target.value)}/>
+        <input id="quota-scenario-daily" type="number" min="0.1" max="100" step="0.1" inputMode="decimal" value={daily} onChange={e=>setDaily(e.target.value)}/>
       </label>
       <label>Periode
-        <select value={horizon} onChange={e=>setHorizon(e.target.value)}>
+        <select id="quota-scenario-horizon" value={horizon} onChange={e=>setHorizon(e.target.value)}>
           {[7,30,90].map(n=><option key={n} value={n}>{n} hari</option>)}
         </select>
       </label>
     </form>
+    {seed && <p className="planner-muted">Paket dan periode dibawa dari simulasi biaya. Pilih kembali asumsi kuota secara eksplisit.</p>}
     <p className="planner-muted" role="status">{!selected||!share?"Pilih paket dan asumsi kuota terlebih dahulu.":!result?"Skenario tidak dapat dihitung; periksa pemakaian dan pilihan paket.":"Perbandingan biaya untuk kebutuhan dan periode yang sama."}</p>
     {result&&<div className="planner-results" data-quota-scenario="">
       <article className="planner-result"><div className="planner-result-top">Asumsi dasar (100% kuota katalog)</div>

@@ -15,6 +15,7 @@ import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
 import { QuotaScenario } from "./quota/QuotaScenario.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
 import { PackageTools } from "./shortlist/PackageTools.tsx";
+import { SelectionContext } from "./shortlist/PackageActions.tsx";
 import { useWatchlist } from "./shortlist/useWatchlist.ts";
 import { Explorer } from "./explorer/Explorer.tsx";
 import { OperatorAdvisor } from "./OperatorAdvisor.tsx";
@@ -54,6 +55,8 @@ type Load =
 export function App() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
+  const [compare,setCompare]=useState<string[]>([]);
+  const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
   const [now, setNow] = useState(() => Date.now());
@@ -250,7 +253,7 @@ export function App() {
           </div>
         )}
         {load.kind === "ok" && isUsableAge(load.at, now) && (
-          <>
+          <SelectionContext.Provider value={{compare,setCompare,watch,snapshotAt:load.at}}>
             {!load.refreshing && now - load.at > STALE_WARN_MS && (
               <div className="stale" role="status">
                 <TriangleAlert size={18} aria-hidden />
@@ -263,7 +266,8 @@ export function App() {
                 </button>
               </div>
             )}
-            {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
+            {(compare.length>0 || watch.list.length>0) && tab!=="katalog" && <div className="selection-bar"><button type="button" className="tbtn" id="open-package-tools" onClick={()=>{setToolsOpen(true);setTab("katalog");}}>Lihat pilihan · {compare.length} dibandingkan · {watch.list.length} dipantau</button></div>}
+            {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} compare={compare} setCompare={setCompare} open={toolsOpen} setOpen={setToolsOpen} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
             {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} />}
             {tab === "bantu" && <Wizard items={load.items} view={view} onViewChange={setView} />}
             {tab === "operator" && <OperatorAdvisor items={load.items} onSeeCatalog={seeCatalog} />}
@@ -276,7 +280,7 @@ export function App() {
                 Segarkan
               </button>
             </p>
-          </>
+          </SelectionContext.Provider>
         )}
         </div>
       </main>
@@ -307,6 +311,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
   const [minDays, setMinDays] = useState("");
   const [op, setOp] = useState("");
   const [objective, setObjective] = useState<Objective>("gb-day");
+  const [scenarioSeed,setScenarioSeed]=useState<{code:string;daily:string;horizon:string;revision:number}|null>(null);
 
   const ops = useMemo(() => uniq(items, (i) => i.operator), [items]);
 
@@ -322,7 +327,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
 
   return (
     <section>
-      <CostPlanner items={items} />
+      <CostPlanner items={items} onScenario={(code,daily,horizon)=>setScenarioSeed(prev=>({code,daily,horizon,revision:(prev?.revision??0)+1}))} />
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>Anggaran maksimum per pembelian (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />
@@ -347,7 +352,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
       </form>
       <p className="planner-muted" role="status">{analysis.valid ? `${analysis.matched} paket sesuai kriteria · ${results.length} ditampilkan` : "Kriteria tidak valid."}</p>
       <RecommendationEvidence analysis={analysis}/>
-      <QuotaScenario items={analysis.cheapest && !results.some(r=>r.item.code===analysis.cheapest!.code) ? [...results.map(r=>r.item),analysis.cheapest] : results.map(r=>r.item)}/>
+      <QuotaScenario items={items} recommended={analysis.cheapest && !results.some(r=>r.item.code===analysis.cheapest!.code) ? [...results.map(r=>r.item),analysis.cheapest] : results.map(r=>r.item)} seed={scenarioSeed}/>
       <div className="bar">
         <h2 className="h2">Rekomendasi untuk Anda</h2>
         <ViewToggle view={view} onChange={onViewChange} />

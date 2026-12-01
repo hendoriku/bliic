@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { IbpItem } from "../api/ibp.ts";
 import { BuyButton } from "../components/BuyButton.tsx";
 import { formatDateTime, gb, rupiah, rupiahPrecise } from "../format.ts";
@@ -8,18 +8,16 @@ import type { useWatchlist } from "./useWatchlist.ts";
 type Watchlist = ReturnType<typeof useWatchlist>;
 const money = (n: number | null) => n === null ? "—" : rupiahPrecise(n);
 const signed = (n: number) => n === 0 ? "Tidak berubah" : (n > 0 ? "+" : "−") + rupiah(Math.abs(n));
-export function PackageTools({ items, at, watch }: { items: IbpItem[]; at: number; watch: Watchlist }) {
-  const [open, setOpen] = useState(false);
-  const [compare, setCompare] = useState<string[]>([]);
+export function PackageTools({ items, at, watch, compare, setCompare, open, setOpen }: { items: IbpItem[]; at: number; watch: Watchlist; compare: string[]; setCompare: Dispatch<SetStateAction<string[]>>; open:boolean; setOpen:(v:boolean)=>void }) {
   return (
-    <details className="cost-planner package-tools" onToggle={e => setOpen(e.currentTarget.open)}>
-      <summary>Bandingkan & pantau paket{watch.list.length > 0 ? ` · ${watch.list.length} dipantau` : ""}</summary>
+    <details className="cost-planner package-tools" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+      <summary>Bandingkan & pantau paket{compare.length>0 ? ` · ${compare.length} dibandingkan` : ""}{watch.list.length > 0 ? ` · ${watch.list.length} dipantau` : ""}</summary>
       {open && <ToolsBody items={items} at={at} watch={watch} compare={compare} setCompare={setCompare} />}
     </details>
   );
 }
 
-function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]; at: number; watch: Watchlist; compare: string[]; setCompare: (v: string[]) => void }) {
+function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]; at: number; watch: Watchlist; compare: string[]; setCompare: Dispatch<SetStateAction<string[]>> }) {
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query).trim().toLowerCase();
   const index = useMemo(() => new Map(items.map(i => [i.code, i])), [items]);
@@ -33,7 +31,7 @@ function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]
     return found;
   }, [items, q]);
   const saved = new Set(watch.list.map(w => w.code));
-  const toggle = (code: string) => setCompare(toggleComparison(compare, code));
+  const toggle = (code: string) => setCompare(prev=>toggleComparison(prev, code));
   const chosen = compare.map(code => ({ code, item: index.get(code) }));
   return (
     <div className="planner-body">

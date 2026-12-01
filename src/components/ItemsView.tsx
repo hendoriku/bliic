@@ -68,7 +68,11 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
     const measure = () => setMargin(Math.round(box.getBoundingClientRect().top + window.scrollY));
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    // Expandable tools above the list change its document offset without resizing the window.
+    const panel=box.closest("#active-panel");
+    const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    if(panel) ro?.observe(panel);
+    return () => { window.removeEventListener("resize", measure); ro?.disconnect(); };
   }, [box, view, n]);
 
   // Ukuran baris berbeda antar mode/jumlah kolom: buang cache ukuran.

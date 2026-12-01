@@ -34,3 +34,9 @@ Positioning: Internet Decision Intelligence — compare, plan and understand the
 
 ## Quality gate
 Maintain fast startup and virtualized catalogue, no new API requests for local tools, accessible keyboard/mobile layout, reusable pure domain functions. Batch code changes before CI; no production deployment without explicit approval. 
+
+## Product Experience — integrated preview (CI pending)
+- P5 client tools verified at ec0728d, CI 46746133516: 147 unit tests, 39 browser checks, 107.20 kB main JS gzip. P5 producer integration still gated by approved schema.
+- Shared session comparison and existing local watchlist from visible catalogue/recommendation/wizard cards, list and table; compare selection survives tab navigation. Direct navigation opens the tools panel. Planner passes package, consumption and horizon to sensitivity tool but never assumes usable share.
+- Virtualizer remeasures document offset after expandable panels resize; browser checks cover cross-tab selection and handoff. No new dependency or request.
+- Preview artifact label is separate from live release acceptance; no live API traffic in preview CI. Debug artifact only, not production release. CI diff classification fails closed if git diff fails.

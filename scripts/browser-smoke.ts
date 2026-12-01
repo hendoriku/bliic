@@ -124,13 +124,15 @@ try {
   await check("cost simulation hard total budget", "document.querySelector('.planner-body [role=status]')?.textContent.includes('Tidak ada paket') && document.querySelectorAll('[data-plan-cost]').length === 0");
   await evaluate("(() => { const e=document.querySelector('#planner-budget'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,''); e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   await check("cost simulation restores and reuses catalogue", "document.querySelectorAll('[data-plan-cost]').length === 3 && window.__bliicSmoke.calls === 1");
+  await evaluate("document.querySelector('[data-plan-code=SMOKE0] [data-scenario-from]').click(); true");
+  await check("planner transfers package and usage to quota scenario", "document.querySelector('#quota-scenario-package')?.value==='SMOKE0' && document.querySelector('#quota-scenario-daily').value==='1' && document.querySelector('#quota-scenario-horizon').value==='30' && document.querySelector('#quota-scenario-share').value===''");
   await evaluate("document.querySelector('.recommendation-evidence summary').click(); true");
   await check("recommendation explanation count", "document.querySelector('#recommendation-count')?.textContent.includes('24 dari 24')");
   await evaluate("(() => { const e=document.querySelector('#recommend-objective'); e.value='price'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await check("objective changes ranking", "document.querySelector('#recommend-candidate')?.value === 'SMOKE0' && document.querySelector('#recommend-objective')?.value === 'price'");
   await evaluate("(() => { const e=document.querySelector('#recommend-baseline'); e.value='SMOKE1'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await check("explicit recommendation baseline", "document.querySelector('[data-tradeoff-price]')?.dataset.tradeoffPrice === '-1000' && window.__bliicSmoke.calls===1");
-  await evaluate("document.querySelector('.quota-scenario summary').click(); true");
+  await evaluate("if(!document.querySelector('.quota-scenario').open) document.querySelector('.quota-scenario summary').click(); true");
   await check("quota scenario has no implicit assumption", "!!document.querySelector('#quota-scenario-share') && document.querySelector('#quota-scenario-share').value==='' && !document.querySelector('[data-quota-scenario]')");
   await evaluate("(() => { const e=document.querySelector('#quota-scenario-package'); e.value='SMOKE0'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await check("scenario requires explicit share", "document.querySelector('#quota-scenario-package').value==='SMOKE0' && !document.querySelector('[data-quota-scenario]')");
@@ -188,6 +190,20 @@ try {
   await check("watchlist survives reload", "document.querySelectorAll('[data-watched]').length === 1");
   await evaluate("document.querySelector('[data-watched] button[aria-label]').click(); true");
   await check("watchlist removal", "document.querySelectorAll('[data-watched]').length === 0 && localStorage.getItem('bliic:watchlist:v1') === null");
+  await evaluate("document.querySelector('.package-tools summary').click(); true");
+  await check("catalogue direct actions visible", "!!document.querySelector('.ptable [data-direct-compare]') && !!document.querySelector('.ptable [data-direct-watch]')");
+  const chosenCode=await evaluate("document.querySelector('.ptable [data-direct-compare]').dataset.directCompare");
+  await evaluate("document.querySelector('.ptable [data-direct-compare]').click(); true");
+  await check("direct catalogue selection", "document.querySelector('.ptable [data-direct-compare]').getAttribute('aria-pressed')==='true'");
+  await evaluate("document.querySelector('#tab-rekomendasi').click(); true");
+  await check("comparison count retained across tabs", "document.querySelector('#open-package-tools')?.textContent.includes('1 dibandingkan')");
+  await evaluate("document.querySelector('#open-package-tools').click(); true");
+  await check("shared comparison opens selected package", "document.querySelector('.package-tools')?.open && Array.from(document.querySelectorAll('[data-compared]')).some(e=>e.dataset.compared==="+JSON.stringify(chosenCode)+")");
+  await evaluate("document.querySelector('.package-tools summary').click(); true");
+  await evaluate("document.querySelector('.ptable [data-direct-watch]').click(); true");
+  await check("direct watch from catalogue", "JSON.parse(localStorage.getItem('bliic:watchlist:v1')).length===1 && document.querySelector('.ptable [data-direct-watch]').getAttribute('aria-pressed')==='true'");
+  await evaluate("document.querySelector('.package-tools summary').click(); true");
+  await check("shared watchlist visible", "document.querySelectorAll('[data-watched]').length===1");
   assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
   console.log("Browser smoke PASS (isolated fixture; no production traffic)");
 } finally {

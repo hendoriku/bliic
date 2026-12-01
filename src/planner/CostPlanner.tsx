@@ -1,21 +1,22 @@
 import { useMemo, useState } from "react";
 import type { IbpItem } from "../api/ibp.ts";
 import { BuyButton } from "../components/BuyButton.tsx";
+import { PackageActions } from "../shortlist/PackageActions.tsx";
 import { gb, rupiah } from "../format.ts";
 import { cleanTitle } from "../presentation/title.ts";
 import { planCosts, validPlanInput, type PlanInput } from "./engine.ts";
 
-export function CostPlanner({ items }: { items: IbpItem[] }) {
+export function CostPlanner({ items, onScenario }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="cost-planner" onToggle={e => setOpen(e.currentTarget.open)}>
       <summary>Simulasi biaya internet</summary>
-      {open && <PlannerForm items={items} />}
+      {open && <PlannerForm items={items} onScenario={onScenario} />}
     </details>
   );
 }
 
-function PlannerForm({ items }: { items: IbpItem[] }) {
+function PlannerForm({ items,onScenario }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void }) {
   const [daily, setDaily] = useState("1");
   const [horizon, setHorizon] = useState("30");
   const [budget, setBudget] = useState("");
@@ -65,6 +66,8 @@ function PlannerForm({ items }: { items: IbpItem[] }) {
             </dl>
             <p className="planner-muted">Pembelian ulang sekitar setiap {+p.usableDaysPerPurchase.toFixed(2)} hari jika pemakaian konstan ({p.limitingFactor === "quota" ? "batas kuota" : p.limitingFactor === "validity" ? "batas masa aktif" : "kuota dan masa aktif"}).</p>
             <BuyButton item={p.item} small />
+            <PackageActions item={p.item}/>
+            <button type="button" className="tbtn" data-scenario-from={p.item.code} onClick={()=>onScenario(p.item.code,daily,horizon)}>Uji sensitivitas paket ini</button>
           </article>
         ))}
       </div>}
