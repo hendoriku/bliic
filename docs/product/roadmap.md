@@ -53,3 +53,9 @@ Maintain fast startup and virtualized catalogue, no new API requests for local t
 - Offline/stale checkout blocked while valid cached data remain analyzable; 5-minute freshness threshold is an explicit conservative consumer policy, not a price guarantee. Refresh/reconnect restores only eligible links.
 - Reject entire malformed or duplicate cached snapshot; no silent partial data. No cache schema migration needed. Local profile/watchlist deletion available even when catalogue is missing.
 - Build hashes each shell asset and worker installation uses request integrity; avoid mixed deploy versions. Cache access failure falls back to network. Add offline/expired cache and reconnect browser checks. 3 unit + 6 browser checks. No new dependency/API request.
+
+## Release candidate consolidation (CI pending)
+- 4a93287 verified by 46748809714: 157 unit, 61 browser checks, web/Android compilation and security gate passed. Total gzip JS 109328 bytes, CSS 4865 bytes. Offline cold reload, stale/expired checkout and local deletion verified.
+- Add waiting-version notice (no forced refresh), 320px layout checks across four tabs, narrow-screen action row, bounded service-worker upgrade with intentionally mismatched integrity and valid replacement; prior shell remains available until clients close.
+- Add emergency retirement worker as source only (not automatically built/deployed); isolated browser rollback fixture checks unregister, scoped cache deletion, preservation of actual profile/watchlist/catalogue and unrelated cache.
+- Request short-lived debug preview artifact in this same CI, not a separate workflow. No live API call, backend changes or deployment. Device/manual accessibility and real production-like upgrade remain open.

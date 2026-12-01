@@ -67,3 +67,5 @@ Package comparison is shared across tabs in the current session, with direct Ban
 Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, dan mengisi simulator biaya melalui tindakan eksplisit. Dashboard menggunakan asumsi nominal dan tidak membaca penggunaan data perangkat. Build memverifikasi shell dan batas gzip total JS/CSS.
 
 Offline or data older than five minutes disables checkout until appropriate refresh; valid cached data remain available for analysis. Malformed cache snapshots are rejected entirely. Profile/watchlist can be deleted even when the catalogue is unavailable. Web shell installation uses per-asset integrity checks; production rollout requires upgrade/rollback validation.
+
+A pending shell update displays a notice and waits for existing tabs to close. Emergency pre-worker rollback uses the scoped retirement template described in the release runbook; it is not part of a normal build. Preview APK is debug-only.

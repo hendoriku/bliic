@@ -1,6 +1,7 @@
 // Production bundle smoke test using the runner's Chrome and Node 22 WebSocket.
 // A deterministic catalogue replaces all external fetches; no production requests or orders.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -12,11 +13,20 @@ const dist = resolve("dist");
 const profile = await mkdtemp(resolve(tmpdir(), "bliic-chrome-"));
 const mime: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 let shellOffline=false;
+let workerOverride:string|null=null;
+let indexOverride:string|null=null;
 const server = createServer(async (req, res) => {
   if(shellOffline){req.socket.destroy();return;}
   try {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const file = resolve(dist, "." + decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
+    const override=url.pathname==="/sw.js"?workerOverride:
+      url.pathname==="/"||url.pathname==="/index.html"?indexOverride:
+      url.pathname==="/__shell_probe"?"<!doctype html><title>Shell probe</title><p>Probe</p>":null;
+    if(override!==null){
+      res.writeHead(200,{"content-type":url.pathname==="/sw.js"?"text/javascript":"text/html","cache-control":"no-store"});
+      res.end(override);return;
+    }
     if (!file.startsWith(dist + sep) || !(await stat(file)).isFile()) throw Error("Not found");
     res.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
     res.end(await readFile(file));
@@ -31,7 +41,7 @@ assert.ok(address && typeof address !== "string");
 const origin = "http://127.0.0.1:" + address.port;
 const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
   "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage",
-  "--disable-background-networking", "--disable-component-update", "--no-sandbox",
+  "--disable-background-networking", "--disable-component-update", "--no-sandbox", "--disable-features=BackForwardCache",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] });
@@ -244,6 +254,71 @@ try {
   await evaluate("Array.from(document.querySelectorAll('.local-data-controls button')).find(b=>b.textContent==='Hapus watchlist').click(); true");
   await check("offline watchlist deletion", "localStorage.getItem('bliic:watchlist:v1')===null");
   shellOffline=false;
+  await send("Page.navigate",{url:origin+"/?smoke=online#katalog"});
+  await check("catalogue recovers after expired offline snapshot","location.search==='?smoke=online' && document.querySelector('.count')?.textContent.includes('24 paket') && !!document.querySelector('a[data-buy-link]')");
+  // 320px mobile layout: no page-wide horizontal overflow; inner comparison scrolling is permitted.
+  await send("Emulation.setDeviceMetricsOverride",{width:320,height:800,deviceScaleFactor:1,mobile:true});
+  for(const tab of ["katalog","rekomendasi","bantu","operator"]){
+    await evaluate("document.querySelector('#tab-"+tab+"').click(); true");
+    await check("320px layout "+tab,"document.querySelector('#tab-"+tab+"')?.getAttribute('aria-selected')==='true' && window.innerWidth===320 && document.documentElement.scrollWidth<=321");
+  }
+  await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await evaluate("document.querySelector('#tab-katalog').click(); true");
+  await evaluate("document.querySelector('.ptable [data-direct-watch]').click(); true");
+  await check("rollback fixture watchlist saved","JSON.parse(localStorage.getItem('bliic:watchlist:v1')).length===1");
+  const watchCode=await evaluate("JSON.parse(localStorage.getItem('bliic:watchlist:v1'))[0].code");
+  await evaluate("document.querySelector('#tab-rekomendasi').click(); true");
+  await evaluate("document.querySelector('.profile-dashboard summary').click(); true");
+  await check("rollback fixture profile form","!!document.querySelector('#save-profile')");
+  await evaluate("document.querySelector('#save-profile').click(); true");
+  await check("rollback fixture profile saved","JSON.parse(localStorage.getItem('bliic:usage-profile:v1')).dailyGb===1");
+  const savedProfile=await evaluate("localStorage.getItem('bliic:usage-profile:v1')");
+  await evaluate("(async()=>{const c=await caches.open('unrelated-fixture');await c.put('/__other',new Response('preserve'));return true;})()");
+  const originalWorker=await readFile(resolve(dist,"sw.js"),"utf8");
+  const originalIndex=await readFile(resolve(dist,"index.html"),"utf8");
+  const originalName=await evaluate("(async()=> (await caches.keys()).find(n=>n.startsWith('bliic-shell:')))()");
+  assert.ok(originalName);
+  const versioned=(version:string)=>originalWorker.replace(/^const SHELL_VERSION = [^\n]+;/m,"const SHELL_VERSION = "+JSON.stringify(version)+";");
+  async function requestUpdate(){
+    await evaluate("(async()=>{const r=await navigator.serviceWorker.getRegistration();window.__candidateState='none';const track=()=>{const w=r.installing;if(!w)return;window.__candidateState=w.state;w.addEventListener('statechange',()=>window.__candidateState=w.state);};r.addEventListener('updatefound',track,{once:true});await r.update().catch(()=>{});track();return true;})()");
+  }
+  // Deliberately mixed release: changed index, unchanged integrity map. Must leave old cache active.
+  indexOverride=originalIndex.replace("</head>","<meta name=\"shell-fixture\" content=\"new\"></head>");
+  workerOverride=versioned("fixture-invalid");
+  await requestUpdate();
+  await check("mixed shell update rejected by integrity","window.__candidateState==='redundant'");
+  await check("failed install preserves only original shell","(async()=>{const n=(await caches.keys()).filter(x=>x.startsWith('bliic-shell:'));return n.length===1&&n[0]==="+JSON.stringify(originalName)+";})()");
+  const integrity=JSON.parse(/^const SHELL_INTEGRITY = (\{[^\n]+\});/m.exec(originalWorker)![1]);
+  integrity["index.html"]="sha256-"+createHash("sha256").update(indexOverride).digest("base64");
+  workerOverride=versioned("fixture-valid").replace(/^const SHELL_INTEGRITY = [^\n]+;/m,"const SHELL_INTEGRITY = "+JSON.stringify(integrity)+";");
+  await requestUpdate();
+  await check("valid update waits for old client","(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting)()");
+  await check("update notice without forced reload","!!document.querySelector('[data-shell-update]') && !!document.querySelector('.profile-dashboard') && !document.querySelector('meta[name=shell-fixture]')");
+  await check("old controlled client still reads original index","(async()=>!(await (await fetch('/index.html')).text()).includes('name=\"shell-fixture\"'))()");
+  // Release the old client; use a bounded probe on the same origin, not a second controlled app tab.
+  for(let attempt=0;attempt<3;attempt++){
+    await send("Page.navigate",{url:"about:blank"});
+    await until("old client closed",async()=>{try{return await evaluate("location.href==='about:blank'")}catch{return false}});
+    await delay(600);
+    await send("Page.navigate",{url:origin+"/__shell_probe"});
+    await until("probe loaded",async()=>{try{return await evaluate("location.pathname==='/__shell_probe'&&document.title==='Shell probe'")}catch{return false}});
+    if(await evaluate("(async()=>{const n=(await caches.keys()).filter(x=>x.startsWith('bliic-shell:'));return n.length===1&&n[0].endsWith(':fixture-valid')})()"))break;
+  }
+  await check("new shell activates and removes old version","(async()=>{const n=(await caches.keys()).filter(x=>x.startsWith('bliic-shell:'));return n.length===1&&n[0].endsWith(':fixture-valid')})()");
+  await send("Page.navigate",{url:origin+"/?smoke=upgraded#rekomendasi"});
+  await check("upgraded app shell and saved profile","!!document.querySelector('meta[name=shell-fixture][content=new]') && document.querySelector('.profile-dashboard summary')?.textContent.includes('tersimpan') && !document.querySelector('[data-shell-update]')");
+  await check("upgrade preserves user data","localStorage.getItem('bliic:usage-profile:v1')==="+JSON.stringify(savedProfile)+" && JSON.parse(localStorage.getItem('bliic:watchlist:v1'))[0].code==="+JSON.stringify(watchCode));
+  // Simulate the documented emergency pre-worker rollback at the same worker URL.
+  workerOverride=await readFile("scripts/retire-shell.js","utf8");
+  indexOverride="<!doctype html><html lang=id><title>Pre-worker rollback fixture</title><p data-retired>Rollback fixture</p></html>";
+  await requestUpdate();
+  await check("retirement removes only Bli.ic shell caches","(async()=>{const n=await caches.keys();return !n.some(x=>x.startsWith('bliic-shell:'))&&n.includes('unrelated-fixture')})()");
+  await send("Page.navigate",{url:"about:blank"});
+  await until("retired client closed",async()=>{try{return await evaluate("location.href==='about:blank'")}catch{return false}});
+  await send("Page.navigate",{url:origin+"/?smoke=retired"});
+  await check("rollback loads pre-worker page from network","!!document.querySelector('[data-retired]') && !(navigator.serviceWorker.controller) && location.search==='?smoke=retired'");
+  await check("rollback unregisters worker and retains user data","(async()=>!(await navigator.serviceWorker.getRegistration()) && localStorage.getItem('bliic:usage-profile:v1')==="+JSON.stringify(savedProfile)+" && JSON.parse(localStorage.getItem('bliic:watchlist:v1'))[0].code==="+JSON.stringify(watchCode)+")()");
+  await check("rollback preserves catalogue IndexedDB and unrelated cache","(async()=>{const db=await new Promise((ok,bad)=>{const r=indexedDB.open('bliic');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});const v=await new Promise((ok,bad)=>{const r=db.transaction('cache').objectStore('cache').get('ibp:v7');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});db.close();return v?.items?.length===24 && (await (await (await caches.open('unrelated-fixture')).match('/__other')).text())==='preserve';})()");
   assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
   console.log("Browser smoke PASS (isolated fixture; no production traffic)");
 } catch(err) {

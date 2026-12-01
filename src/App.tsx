@@ -7,6 +7,7 @@ import { formatAge, formatDateTime } from "./format.ts";
 import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
 import { ItemsView } from "./components/ItemsView.tsx";
 import { CheckoutContext } from "./components/CheckoutContext.ts";
+import { ShellUpdateNotice } from "./components/ShellUpdateNotice.tsx";
 import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
@@ -250,6 +251,7 @@ export function App() {
       </header>
 
       <main>
+        <ShellUpdateNotice/>
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (

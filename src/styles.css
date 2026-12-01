@@ -167,7 +167,7 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
   .ptable tbody tr:focus-visible { outline-offset: 0; }
 }
 /* Layar sangat sempit: tombol Beli pindah ke baris sendiri agar tiga kolom detail tidak terdesak. */
-@media (max-width: 360px) {
+@media (max-width: 440px) {
   .ptable tbody tr:not(.spacer) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas: "op op price" "name name name" "kuota masa rate" "buy buy buy";
@@ -352,3 +352,18 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .planner-metrics > div { min-width:0; }
 .form label { min-width:0; }
 .form input,.form select { min-width:0; max-width:100%; }
+
+/* Preview consolidation: actions get their own row on narrow screens. */
+.shell-update { border:1px solid var(--line); border-radius:10px; color:var(--brand); background:var(--surface); padding:10px 12px; margin:0 0 12px; font-size:13px; }
+.tabs button { min-height:44px; }
+.package-actions button,.tool-actions button { min-height:36px; margin-left:0; }
+.tool-actions,.package-actions,.row-buy,.card,.row-main,.planner-result { min-width:0; }
+.row-buy { flex-wrap:wrap; }
+.t-name,.card h3,.row-main h3,.code,.planner-result h3 { overflow-wrap:anywhere; }
+@media(max-width:440px){
+  .c-buy { width:100%; display:flex!important; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+  .c-buy .package-actions { margin-top:0; }
+  .bar .seg { max-width:100%; }
+  .tabs button { padding-inline:4px; }
+  .form { grid-template-columns:minmax(0,1fr); }
+}
