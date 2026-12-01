@@ -176,3 +176,9 @@ test("harga terbuka sah tetapi tidak dibandingkan sebagai harga tetap", () => {
   assert.equal(parseNetworkIbp({ data: [open], meta: { total: 1 } }).items.length, 0);
   assert.throws(() => parseNetworkIbp({ data: [{ ...item(1), price: -1 }] }), /Harga katalog/);
 });
+
+test("snapshot non-paginated tidak menyembunyikan kode ganda sebelum validasi", async () => {
+  const { client } = clientFor(() => ({ data: [item(1), item(1)] }));
+  const data = await fetchAllPages(client);
+  assert.throws(() => parseNetworkIbp(data), /Identitas/);
+});

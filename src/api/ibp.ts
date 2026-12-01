@@ -150,6 +150,7 @@ export async function fetchAllPages(client: ApiClient, path = IBP_PATH, initial?
 
   let pages = 1;
   let next = nextUrl(root);
+  if (!next && (lastPage(root) ?? 1) <= currentPage(root)) return first;
   if (next) {
     const visited = new Set<string>();
     while (next && pages < MAX_PAGES) {
@@ -199,7 +200,7 @@ export function parseNetworkIbp(json: unknown): IbpResult {
     throw new ApiError("Jumlah katalog tidak sesuai meta.total", undefined, undefined, "parse");
   }
   const seen = new Set<string>();
-  const fixed: unknown[] = [];
+  const items: IbpItem[] = [];
   for (const raw of list) {
     const row = obj(raw);
     const code = str(row.code).trim();
@@ -208,12 +209,14 @@ export function parseNetworkIbp(json: unknown): IbpResult {
     }
     seen.add(code);
     if (row.price_type === "open" && row.price === null) continue;
-    if (row.price_type !== "fixed" || !normalizeItem(raw)) {
+    const item = normalizeItem(raw);
+    if (row.price_type !== "fixed" || !item) {
       throw new ApiError("Harga katalog tidak valid", undefined, undefined, "parse");
     }
-    fixed.push(raw);
+    items.push(item);
   }
-  return parseIbp(Array.isArray(json) ? fixed : { ...root, data: fixed });
+  const { data: _data, ...extra } = root;
+  return { items, extra: Array.isArray(json) ? {} : extra };
 }
 
 /** Ambil semua halaman dari jaringan. */

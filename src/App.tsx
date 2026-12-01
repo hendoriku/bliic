@@ -108,6 +108,7 @@ export function App() {
     if (!silent) {
       if (cached) {
         const fresh = isFresh(cached) && !force;
+        setNow(Date.now());
         setLoad({ kind: "ok", items: cached.items, at: cached.at, refreshing: !fresh });
         if (fresh) return;
       } else {
@@ -119,6 +120,7 @@ export function App() {
     try {
       const res = await fetchIbpConditional(client, cached?.etag ?? null);
       const now = Date.now();
+      setNow(now);
       failures.current = 0;
       retryNotBefore.current = 0;
       if (res.status === "not-modified" && cached) {
