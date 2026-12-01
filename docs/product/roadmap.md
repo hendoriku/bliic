@@ -46,3 +46,10 @@ Maintain fast startup and virtualized catalogue, no new API requests for local t
 - Explicit local usage profile (daily GB, period, budget, operator); save/delete, session fallback, no device telemetry; dashboard compares projected minimum and budget shortfall without relaxing operator. Apply profile to planner explicitly.
 - Generate content-addressed app-shell service worker; exact same-origin allowlist, no API/checkout caching, no native registration, no skipWaiting. Old clients close before activation; offline catalogue remains governed by IndexedDB 3-day max age. No first-ever offline guarantee.
 - Verify generated shell and total compressed JS/CSS budgets (135 KiB/8 KiB). Chosen headroom from current baseline. 7 unit and 9 browser checks, including server-unreachable reload. Device/manual service-worker upgrade testing remains open. P5 producer integration and P6 remain gated.
+
+## Product maturity batch (CI pending)
+- 9092b8b / run 46748137373: 154 unit tests, TypeScript, build, 11 shell assets and gzip budgets passed. Chrome startup timeout before any browser checks; Android skipped. No functional browser pass claimed.
+- Raise bounded Chrome startup timeout to 30s and capture bounded stderr on failure. Verify fresh document after reload.
+- Offline/stale checkout blocked while valid cached data remain analyzable; 5-minute freshness threshold is an explicit conservative consumer policy, not a price guarantee. Refresh/reconnect restores only eligible links.
+- Reject entire malformed or duplicate cached snapshot; no silent partial data. No cache schema migration needed. Local profile/watchlist deletion available even when catalogue is missing.
+- Build hashes each shell asset and worker installation uses request integrity; avoid mixed deploy versions. Cache access failure falls back to network. Add offline/expired cache and reconnect browser checks. 3 unit + 6 browser checks. No new dependency/API request.

@@ -34,7 +34,9 @@ const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
   "--disable-background-networking", "--disable-component-update", "--no-sandbox",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
-], { stdio: ["ignore", "ignore", "ignore"] });
+], { stdio: ["ignore", "ignore", "pipe"] });
+let chromeStderr="";
+chrome.stderr?.on("data",b=>{chromeStderr=(chromeStderr+String(b)).slice(-8192);});
 let spawnError: Error | undefined;
 chrome.on("error", e => { spawnError = e; });
 let ws: WebSocket | undefined;
@@ -63,6 +65,11 @@ async function evaluate(expression: string): Promise<any> {
   if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   return r.result.value;
 }
+async function reloadPage(){
+  const old=await evaluate("performance.timeOrigin");
+  await send("Page.reload");
+  await until("new document after reload",async()=>{try{return (await evaluate("performance.timeOrigin"))!==old;}catch{return false;}});
+}
 async function check(label: string, expression: string) {
   await until(label, () => evaluate(expression));
   console.log("PASS " + label);
@@ -73,7 +80,7 @@ try {
     if (chrome.exitCode !== null) throw Error("Chrome exited: " + chrome.exitCode);
     try { return (await readFile(resolve(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
     catch { return ""; }
-  });
+  }, 30000);
   const tabs = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json() as { type: string; webSocketDebuggerUrl: string }[];
   const target = tabs.find(t => t.type === "page");
   assert.ok(target);
@@ -156,12 +163,14 @@ try {
   await check("invalid snapshot preserves displayed catalogue", "document.querySelector('.updated .warn')?.textContent.includes('Gagal menyegarkan') && document.querySelector('.count')?.textContent.includes('24 paket')");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await check("mobile viewport", "window.innerWidth === 390 && !!document.querySelector('#active-panel')");
-  await send("Page.reload");
+  await reloadPage();
   await check("warm cache survives page reload", "document.querySelector('.count')?.textContent.includes('24 paket') && window.__bliicSmoke.calls === 0");
   await evaluate("window.__bliicSmoke.mode='offline'; document.querySelector('.updated button').click(); true");
   await check("offline refresh does not send a request", "window.__bliicSmoke.calls === 0 && document.querySelector('.updated .warn')?.textContent.includes('Tidak ada koneksi')");
+  await check("offline checkout blocked but analysis available", "!!document.querySelector('[data-offline-status]') && !!document.querySelector('[data-checkout-blocked]') && !document.querySelector('a[data-buy-link]')");
   await evaluate("window.__bliicSmoke.mode='ok'; window.dispatchEvent(new Event('online')); true");
   await check("online recovery revalidates cache", "window.__bliicSmoke.calls === 1 && window.__bliicSmoke.conditional === 1 && !document.querySelector('.updated .warn')");
+  await check("checkout returns after reconnect", "!!document.querySelector('a[data-buy-link]') && !document.querySelector('[data-offline-status]')");
   await send("Page.navigate", { url: origin + "/?smoke=blocked#katalog" });
   await check("storage blocked and 1500 catalogue entries", "document.querySelector('.count')?.textContent.includes('1500 paket') && window.__bliicSmoke.calls === 1");
   await check("large catalogue is virtualized", "document.querySelectorAll('[data-item]').length > 0 && document.querySelectorAll('[data-item]').length < 100");
@@ -186,7 +195,7 @@ try {
   await check("comparison limit", "document.querySelectorAll('[data-compared]').length === 3 && document.querySelectorAll('[data-compare-code]')[3].disabled");
   await evaluate("document.querySelector('[data-watch-code]').click(); true");
   await check("watchlist initial observation saved", "!!document.querySelector('[data-watched] [data-watch-delta=\"0\"]') && JSON.parse(localStorage.getItem('bliic:watchlist:v1')).length === 1");
-  await send("Page.reload");
+  await reloadPage();
   await check("watchlist reload catalogue", "document.querySelector('.count')?.textContent.includes('24 paket') && window.__bliicSmoke.calls === 0");
   await evaluate("document.querySelector('.package-tools summary').click(); true");
   await check("watchlist survives reload", "document.querySelectorAll('[data-watched]').length === 1");
@@ -214,7 +223,7 @@ try {
   await check("profile dashboard cost and budget shortfall", "document.querySelector('[data-profile-demand]')?.dataset.profileDemand==='30' && document.querySelector('[data-profile-gap]')?.dataset.profileGap==='10000' && JSON.parse(localStorage.getItem('bliic:usage-profile:v1')).budget===20000");
   await evaluate("document.querySelector('#apply-profile').click(); true");
   await check("profile transfers exact budget and usage", "document.querySelector('#planner-budget')?.value==='20000' && document.querySelector('#planner-daily')?.value==='1' && document.querySelector('#planner-horizon')?.value==='30'");
-  await send("Page.reload");
+  await reloadPage();
   await check("profile reload recommendation", "document.querySelector('.profile-dashboard summary')?.textContent.includes('tersimpan')");
   await evaluate("document.querySelector('.profile-dashboard summary').click(); true");
   await check("saved profile dashboard persists", "document.querySelector('[data-profile-gap]')?.dataset.profileGap==='10000'");
@@ -225,9 +234,21 @@ try {
   shellOffline=true;
   await send("Page.navigate", {url:origin+"/?smoke=offline#katalog"});
   await check("offline cold reload serves app shell and cached catalogue", "location.search==='?smoke=offline' && window.__bliicSmoke?.mode==='offline' && window.__bliicSmoke.calls===0 && document.querySelector('.count')?.textContent.includes('24 paket') && document.querySelector('.updated .warn')?.textContent.includes('Tidak ada koneksi')");
+  await check("offline cold reload has no checkout links", "!!document.querySelector('[data-checkout-blocked]') && !document.querySelector('a[data-buy-link]')");
+  // Modify only the synthetic test profile's IndexedDB; no production data or clock alteration.
+  await evaluate("(async()=>{const db=await new Promise((ok,bad)=>{const r=indexedDB.open('bliic');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{const t=db.transaction('cache','readwrite');const s=t.objectStore('cache');const r=s.get('ibp:v7');r.onsuccess=()=>s.put({...r.result,at:Date.now()-4*86400000},'ibp:v7');t.oncomplete=ok;t.onerror=()=>bad(t.error);});db.close();return true;})()");
+  await reloadPage();
+  await check("expired cache offline hides catalogue and checkout", "document.querySelector('.state.error')?.textContent.includes('Tidak ada koneksi') && !document.querySelector('.count') && !document.querySelector('a[data-buy-link]') && window.__bliicSmoke.calls===0");
+  await check("local data remains manageable without catalogue", "!!document.querySelector('.local-data-controls')");
+  await evaluate("document.querySelector('.local-data-controls summary').click(); true");
+  await evaluate("Array.from(document.querySelectorAll('.local-data-controls button')).find(b=>b.textContent==='Hapus watchlist').click(); true");
+  await check("offline watchlist deletion", "localStorage.getItem('bliic:watchlist:v1')===null");
   shellOffline=false;
   assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
   console.log("Browser smoke PASS (isolated fixture; no production traffic)");
+} catch(err) {
+  if(chromeStderr)console.error("Chrome diagnostics (tail):",chromeStderr);
+  throw err;
 } finally {
   ws?.close();
   if (chrome.pid && chrome.exitCode === null) {

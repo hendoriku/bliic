@@ -1,6 +1,7 @@
 // Verify local production output without contacting the catalogue API.
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { TABS } from "../src/tabs.ts";
@@ -37,7 +38,11 @@ const shellMatch=/^const SHELL_FILES = (\[[^\n]+\]);/m.exec(worker);
 assert.ok(shellMatch,"Missing generated app shell");
 const shell=JSON.parse(shellMatch[1]) as string[];
 assert.ok(shell.includes("index.html")&&shell.includes("manifest.webmanifest"));
-for(const file of shell){assert.ok(!/^https?:|^\//i.test(file));asset(file);}
+const integrityMatch=/^const SHELL_INTEGRITY = (\{[^\n]+\});/m.exec(worker);
+assert.ok(integrityMatch,"Missing shell integrity map");
+const integrity=JSON.parse(integrityMatch[1]) as Record<string,string>;
+assert.equal(Object.keys(integrity).length,shell.length);
+for(const file of shell){assert.ok(!/^https?:|^\//i.test(file));const path=asset(file);assert.equal(integrity[file],"sha256-"+createHash("sha256").update(readFileSync(path)).digest("base64"),"Integrity mismatch: "+file);}
 for(const link of links.filter(s=>/\.js(?:\?|$)|\.css(?:\?|$)/.test(s)))assert.ok(shell.includes(link.replace(/^\.\//,"").replace(/^\//,"")),"Entry missing from shell: "+link);
 const compressed=(ext:string)=>assets.filter(a=>a.file.startsWith("assets"+sep)&&a.file.endsWith(ext)).reduce((sum,a)=>sum+gzipSync(readFileSync(resolve(root,a.file))).length,0);
 const jsGzip=compressed(".js"),cssGzip=compressed(".css");

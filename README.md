@@ -65,3 +65,5 @@ The optional quota sensitivity tool compares nominal cost with an explicitly sel
 Package comparison is shared across tabs in the current session, with direct Bandingkan/Pantau controls on visible packages. Cost planner can transfer a package and usage period to quota sensitivity; the usable share remains an explicit assumption.
 
 Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, dan mengisi simulator biaya melalui tindakan eksplisit. Dashboard menggunakan asumsi nominal dan tidak membaca penggunaan data perangkat. Build memverifikasi shell dan batas gzip total JS/CSS.
+
+Offline or data older than five minutes disables checkout until appropriate refresh; valid cached data remain available for analysis. Malformed cache snapshots are rejected entirely. Profile/watchlist can be deleted even when the catalogue is unavailable. Web shell installation uses per-asset integrity checks; production rollout requires upgrade/rollback validation.

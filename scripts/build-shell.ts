@@ -11,7 +11,8 @@ if(existsSync(resolve(root,"fonts/Captura-Regular.woff2")))files.push("fonts/Cap
 files.sort();
 const template=readFileSync("scripts/shell-worker.js","utf8");
 const hash=createHash("sha256").update(template);
-for(const file of files)hash.update(file).update("\0").update(readFileSync(resolve(root,file)));
+const integrity:Record<string,string>={};
+for(const file of files){const bytes=readFileSync(resolve(root,file));hash.update(file).update("\0").update(bytes);integrity[file]="sha256-"+createHash("sha256").update(bytes).digest("base64");}
 const version=hash.digest("hex").slice(0,24);
-writeFileSync(resolve(root,"sw.js"),"const SHELL_FILES = "+JSON.stringify(files)+";\nconst SHELL_VERSION = "+JSON.stringify(version)+";\n"+template);
+writeFileSync(resolve(root,"sw.js"),"const SHELL_FILES = "+JSON.stringify(files)+";\nconst SHELL_VERSION = "+JSON.stringify(version)+";\nconst SHELL_INTEGRITY = "+JSON.stringify(integrity)+";\n"+template);
 console.log("App shell "+version+": "+files.length+" files");

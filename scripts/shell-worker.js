@@ -7,7 +7,7 @@ const urls=new Set(SHELL_FILES.map(path=>new URL(path,scope).href));
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(cacheName);
-    try{await cache.addAll([...urls].map(url=>new Request(url,{cache:"reload",credentials:"same-origin",redirect:"error"})));}
+    try{await cache.addAll(SHELL_FILES.map(path=>new Request(new URL(path,scope),{cache:"reload",credentials:"same-origin",redirect:"error",integrity:SHELL_INTEGRITY[path]})));}
     catch(err){await caches.delete(cacheName);throw err;}
     // No skipWaiting: old clients retain their matching version.
   })());
@@ -27,7 +27,7 @@ self.addEventListener("fetch",event=>{
   const key=isEntry?indexUrl:url.href;
   if(!urls.has(key))return;
   event.respondWith((async()=>{
-    const cache=await caches.open(cacheName);
-    return (await cache.match(key))||fetch(req);
+    try{const cache=await caches.open(cacheName);const cached=await cache.match(key);if(cached)return cached;}catch{/* storage failure: fall back to network */}
+    return fetch(req);
   })());
 });

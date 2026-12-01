@@ -6,7 +6,7 @@
 //  - menyimpan ETag respons, sehingga penyegaran cukup permintaan bersyarat (304, tanpa isi) bila data tidak berubah.
 // Semua akses dibungkus try/catch: IndexedDB bisa tidak tersedia (mode privat, dll) dan aplikasi tetap jalan tanpa cache.
 import { createStore, del, get, set } from "idb-keyval";
-import type { IbpItem } from "./ibp.ts";
+import { safeBuyUrl, type IbpItem } from "./ibp.ts";
 
 /** Naikkan bila bentuk IbpItem berubah supaya cache lama dibuang. */
 export const SCHEMA_VERSION = 7;
@@ -63,12 +63,32 @@ async function purgeOldSchemas(kv: KV | null): Promise<void> {
   }
 }
 
+/** Disk cache is not an authority: reject the entire malformed snapshot, never silently drop rows. */
+export function validCachedItems(value: unknown): value is IbpItem[] {
+  if (!Array.isArray(value)) return false;
+  const codes=new Set<string>();
+  const positiveOrNull=(v:unknown)=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>0);
+  for(const raw of value){
+    if(!raw||typeof raw!=="object")return false;
+    const i=raw as Partial<IbpItem>;
+    if(typeof i.code!=="string"||!i.code.trim()||codes.has(i.code)||
+       typeof i.name!=="string"||typeof i.operator!=="string"||typeof i.catalogue!=="string"||
+       typeof i.search!=="string"||typeof i.price!=="number"||!Number.isFinite(i.price)||i.price<=0||
+       i.priceType!=="fixed"||i.currency!=="IDR"||typeof i.available!=="boolean"||
+       typeof i.isSmartPick!=="boolean"||typeof i.isWorthIt!=="boolean"||
+       !Array.isArray(i.badges)||!i.badges.every(b=>typeof b==="string")||
+       ![i.volumeGb,i.validityDays,i.ratePerGbDay,i.days,i.unit].every(positiveOrNull)||
+       !(i.buyUrl===null||(typeof i.buyUrl==="string"&&safeBuyUrl(i.buyUrl,i.code)===i.buyUrl)))return false;
+    codes.add(i.code);
+  }
+  return true;
+}
 export async function readCache(kv: KV | null = defaultKV(), now = Date.now()): Promise<Cached | null> {
   purgeLegacy();
   void purgeOldSchemas(kv);
   try {
     const v = (await kv?.get(CACHE_KEY)) as Partial<Cached> | undefined;
-    if (!v || typeof v.at !== "number" || !Number.isFinite(v.at) || v.at > now || !Array.isArray(v.items)) return null;
+    if (!v || typeof v.at !== "number" || !Number.isFinite(v.at) || v.at > now || !validCachedItems(v.items)) return null;
     if (!isUsableAge(v.at, now)) return null; // terlalu tua: lebih baik muat ulang daripada menampilkan data yang mungkin sudah tidak berlaku
     return { at: v.at, etag: typeof v.etag === "string" ? v.etag : null, items: v.items };
   } catch {
@@ -85,7 +105,7 @@ export async function writeCache(c: Cached, kv: KV | null = defaultKV()): Promis
 }
 
 export const isUsableAge = (at: number, now = Date.now()): boolean =>
-  Number.isFinite(at) && at <= now && now - at <= CACHE_MAX_AGE_MS;
+  Number.isFinite(at) && at >= 0 && at <= now && now - at <= CACHE_MAX_AGE_MS;
 
 export const isFresh = (c: Pick<Cached, "at">, now = Date.now()): boolean =>
   isUsableAge(c.at, now) && now - c.at < CACHE_TTL_MS;
@@ -93,3 +113,10 @@ export const isFresh = (c: Pick<Cached, "at">, now = Date.now()): boolean =>
 /** Backoff for ordinary failures, never earlier than Retry-After. Clamp to browser timer range. */
 export const pollDelay = (failures: number, notBefore = 0, now = Date.now()): number =>
   Math.min(2_147_483_647, Math.max(Math.min(POLL_MS * 2 ** Math.min(failures, 3), POLL_MS * 5), notBefore - now));
+
+/** Data remain useful for planning, not checkout, when disconnected or stale. */
+export function checkoutBlockReason(online:boolean,at:number,now:number):string|null {
+  if(!online)return "Offline";
+  if(!isUsableAge(at,now)||now-at>STALE_WARN_MS)return "Segarkan harga";
+  return null;
+}

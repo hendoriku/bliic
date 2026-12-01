@@ -67,7 +67,7 @@ jobs:
         if: steps.scope.outputs.web == 'true'
       - name: Browser integration smoke (isolated fixture)
         if: steps.scope.outputs.web == 'true'
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: npm run test:browser
       - name: Sync web assets to Android
         if: steps.scope.outputs.android == 'true'

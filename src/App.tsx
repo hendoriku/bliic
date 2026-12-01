@@ -1,11 +1,12 @@
 import { Calculator, Library, RadioTower, RefreshCw, TriangleAlert, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiClient, ApiError } from "./api/client.ts";
-import { isFresh, isUsableAge, pollDelay, readCache, STALE_WARN_MS, writeCache } from "./api/cache.ts";
+import { checkoutBlockReason, isFresh, isUsableAge, pollDelay, readCache, STALE_WARN_MS, writeCache } from "./api/cache.ts";
 import { describeDiff, diffCatalogue } from "./api/diff.ts";
 import { formatAge, formatDateTime } from "./format.ts";
 import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
 import { ItemsView } from "./components/ItemsView.tsx";
+import { CheckoutContext } from "./components/CheckoutContext.ts";
 import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
@@ -57,6 +58,7 @@ type Load =
 
 export function App() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [online,setOnline]=useState(()=>navigator.onLine!==false);
   const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
   const [compare,setCompare]=useState<string[]>([]);
   const profile=useProfile();
@@ -112,7 +114,8 @@ export function App() {
    * indikator "Menyegarkan…" dan tidak pernah menggantikan data yang tampil dengan layar error.
    */
   const reload = async ({ force = false, silent = false }: { force?: boolean; silent?: boolean } = {}) => {
-    if (inFlight.current || Date.now() < retryNotBefore.current) return;
+    setOnline(navigator.onLine!==false);
+    if (inFlight.current || (navigator.onLine!==false && Date.now() < retryNotBefore.current)) return;
     inFlight.current = true;
     try {
     const remembered = memoryCache.current;
@@ -209,15 +212,21 @@ export function App() {
       lastAttempt.current = Date.now();
       void reload({ silent: cur.kind === "ok" });
     };
-    const onVisible = () => document.visibilityState === "visible" && refreshIfNeeded();
-    window.addEventListener("online", refreshIfNeeded);
+    const onOnline=()=>{setOnline(true);setNow(Date.now());refreshIfNeeded();};
+    const onOffline=()=>{setOnline(false);setNow(Date.now());};
+    const onVisible = () => {if(document.visibilityState==="visible"){setOnline(navigator.onLine!==false);setNow(Date.now());refreshIfNeeded();}};
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener("online", refreshIfNeeded);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
+  const usable=load.kind==="ok"&&isUsableAge(load.at,now);
+  const checkoutBlock=load.kind==="ok"?checkoutBlockReason(online,load.at,now):"Segarkan harga";
   return (
     <div className="app">
       <header className="top">
@@ -256,8 +265,12 @@ export function App() {
             <button className="tbtn" onClick={() => void reload({ force: true })}>Segarkan</button>
           </div>
         )}
+        {!usable && (profile.profile||watch.list.length>0||!profile.persisted||!watch.persisted) && <details className="local-data-controls"><summary>Kelola data lokal</summary><p>Profil dan watchlist dapat dihapus tanpa katalog atau koneksi.</p><div className="tool-actions">{profile.profile&&<button type="button" className="tbtn" onClick={profile.clear}>Hapus profil</button>}{watch.list.length>0&&<button type="button" className="tbtn" onClick={watch.clear}>Hapus watchlist</button>}</div>{(!profile.persisted||!watch.persisted)&&<p role="status">Penyimpanan diblokir; perubahan penyimpanan belum dapat dipastikan.</p>}</details>}
         {load.kind === "ok" && isUsableAge(load.at, now) && (
           <SelectionContext.Provider value={{compare,setCompare,watch,snapshotAt:load.at}}>
+            <CheckoutContext.Provider value={checkoutBlock}>
+            {!online && <div className="catalogue-status" role="status" data-offline-status=""><TriangleAlert size={16} aria-hidden/><span>Offline · katalog tersimpan untuk analisis. Pembelian dinonaktifkan.</span></div>}
+            {online && checkoutBlock && <div className="catalogue-status" role="status"><TriangleAlert size={16} aria-hidden/><span>Harga perlu diperbarui sebelum membeli.</span></div>}
             {!load.refreshing && now - load.at > STALE_WARN_MS && (
               <div className="stale" role="status">
                 <TriangleAlert size={18} aria-hidden />
@@ -284,6 +297,7 @@ export function App() {
                 Segarkan
               </button>
             </p>
+            </CheckoutContext.Provider>
           </SelectionContext.Provider>
         )}
         </div>

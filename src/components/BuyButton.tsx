@@ -1,7 +1,8 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { ShoppingCart } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useContext, useState, type MouseEvent } from "react";
+import { CheckoutContext } from "./CheckoutContext.ts";
 import { safeBuyUrl, type IbpItem } from "../api/ibp.ts";
 
 /**
@@ -10,12 +11,15 @@ import { safeBuyUrl, type IbpItem } from "../api/ibp.ts";
  * - Aplikasi Android (Capacitor): dibuka di dalam aplikasi lewat Chrome Custom Tabs, bukan memindahkan ke Chrome.
  */
 export function BuyButton({ item, small = false }: { item: IbpItem; small?: boolean }) {
+  const block=useContext(CheckoutContext);
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
   const cls = `btn${small ? " sm" : ""}`;
   const url = safeBuyUrl(item.buyUrl, item.code);
+  if (item.available && url && block) return <span className={`${cls} disabled`} data-checkout-blocked="" aria-disabled="true">{block}</span>;
   if (item.available && url) {
     const onClick = (e: MouseEvent) => {
+      if(navigator.onLine===false){e.preventDefault();return;}
       if (!Capacitor.isNativePlatform()) return;
       e.preventDefault();
       if (opening) return;

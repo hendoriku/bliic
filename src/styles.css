@@ -341,3 +341,14 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 
 .profile-dashboard .tool-actions { align-self:end; }
 .profile-dashboard .planner-result { margin-top:10px; }
+
+/* Connectivity and local controls: analysis remains available without promising live prices. */
+.catalogue-status { display:flex; gap:8px; align-items:center; color:var(--warn); background:var(--surface); border:1px solid var(--line); padding:9px 12px; border-radius:10px; margin-bottom:10px; font-size:13px; }
+.catalogue-status svg { flex:none; }
+.local-data-controls { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:12px; margin:10px 0; }
+.local-data-controls summary { cursor:pointer; color:var(--brand); font-weight:650; }
+.planner-metrics dd { margin:0; overflow-wrap:anywhere; }
+.planner-metrics dt { color:var(--muted); font-size:12px; }
+.planner-metrics > div { min-width:0; }
+.form label { min-width:0; }
+.form input,.form select { min-width:0; max-width:100%; }
