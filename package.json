@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "android:sync": "npm run build && cap sync android",
     "android:open": "npm run android:sync && cap open android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "verify:dist": "node scripts/verify-dist.ts"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",

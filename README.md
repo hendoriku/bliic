@@ -5,10 +5,11 @@ Internet Package Calculator: web app (Vite + React + TypeScript) yang juga dibun
 ## Web
 
 ```bash
-npm install
+npm ci
 npm run dev        # pengembangan
 npm run build      # hasil di dist/
 npm test
+npm run verify:dist # setelah build; cek aset lokal dan manifest
 ```
 
 Dideploy otomatis ke GitHub Pages oleh `.github/workflows/pages.yml` (domain: https://bliic.diofis.net).
@@ -40,4 +41,10 @@ npm run android:open     # buka di Android Studio
 ```
 
 Di aplikasi Android, tombol **Beli** membuka halaman pesan Babelii di dalam aplikasi (Chrome Custom Tabs).
-Untuk Google Play diperlukan build release yang ditandatangani (AAB); itu belum disiapkan.
+Untuk Google Play diperlukan build release yang ditandatangani (AAB); itu belum disiapkan. Debug APK bukan release produksi.
+
+## Engineering safety
+
+PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA mempunyai manifest dan pintasan, tetapi belum mempunyai service worker untuk cold-start offline.
+
+Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu deployment. Lihat [engineering backlog](docs/engineering/pre-feature-hardening.md).

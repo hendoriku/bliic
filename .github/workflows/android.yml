@@ -12,7 +12,13 @@ on:
       - "index.html"
       - "package.json"
       - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "scripts/verify-dist.ts"
       - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -21,8 +27,11 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -42,7 +51,8 @@ jobs:
       - name: Build web app and sync to Android
         run: |
           npm run build
-          npx cap sync android
+          npm run verify:dist
+          npx --no-install cap sync android
 
       - uses: actions/setup-java@v4
         with:

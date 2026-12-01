@@ -45,6 +45,14 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - Respect reduced motion for progress and text buttons.
 - Browser keyboard and screen-reader smoke, Android runtime verification and measured performance remain required. CI pending.
 
+## Batch 5 — distribution and release safety
+- Batch 4 CI passed (run 46735959504).
+- PR gate verifies built local assets and logs uncompressed bundle sizes, compiles Android debug and instrumentation APK without uploading or deploying, and audits npm dependencies (high/critical threshold). This deliberately adds Android work to PR CI during hardening; no dependency update by guesswork.
+- Correct instrumentation package assertion and check bundled index on device; execution remains pending. Restrict cleartext Android traffic, handle native checkout open failure.
+- Pages deploy restricted to production candidate branches even on manual dispatch; write privileges limited to deploy job, checkout does not persist credentials; workflow timeouts.
+- PWA manifest verification, explicit documentation of offline cold-start limitation; no service worker added in this feature freeze.
+- CI pending. Remaining: actual audit output, browser/device tests, performance baseline and production release approval.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).
