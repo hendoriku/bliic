@@ -1,0 +1,144 @@
+// Production bundle smoke test using the runner's Chrome and Node 22 WebSocket.
+// A deterministic catalogue replaces all external fetches; no production requests or orders.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { resolve, extname, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const dist = resolve("dist");
+const profile = await mkdtemp(resolve(tmpdir(), "bliic-chrome-"));
+const mime: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const file = resolve(dist, "." + decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
+    if (!file.startsWith(dist + sep) || !(await stat(file)).isFile()) throw Error("Not found");
+    res.writeHead(200, { "content-type": mime[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+    res.end(await readFile(file));
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise<void>((ok, bad) => { server.once("error", bad); server.listen(0, "127.0.0.1", ok); });
+const address = server.address();
+assert.ok(address && typeof address !== "string");
+const origin = "http://127.0.0.1:" + address.port;
+const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
+  "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-dev-shm-usage",
+  "--disable-background-networking", "--disable-component-update", "--no-sandbox",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+  "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+], { stdio: ["ignore", "ignore", "ignore"] });
+let spawnError: Error | undefined;
+chrome.on("error", e => { spawnError = e; });
+let ws: WebSocket | undefined;
+const pending = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
+let seq = 0;
+const exceptions: string[] = [];
+async function until<T>(label: string, get: () => Promise<T>, timeout = 12000): Promise<T> {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const value = await get();
+    if (value) return value;
+    await delay(100);
+  }
+  throw Error("Smoke timeout: " + label);
+}
+function send(method: string, params: object = {}): Promise<any> {
+  const id = ++seq;
+  return new Promise((ok, bad) => {
+    const timer = setTimeout(() => { pending.delete(id); bad(Error("CDP timeout: " + method)); }, 10000);
+    pending.set(id, { ok: v => { clearTimeout(timer); ok(v); }, bad: e => { clearTimeout(timer); bad(e); } });
+    ws!.send(JSON.stringify({ id, method, params }));
+  });
+}
+async function evaluate(expression: string): Promise<any> {
+  const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+}
+async function check(label: string, expression: string) {
+  await until(label, () => evaluate(expression));
+  console.log("PASS " + label);
+}
+try {
+  const port = await until("Chrome startup", async () => {
+    if (spawnError) throw spawnError;
+    if (chrome.exitCode !== null) throw Error("Chrome exited: " + chrome.exitCode);
+    try { return (await readFile(resolve(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
+    catch { return ""; }
+  });
+  const tabs = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json() as { type: string; webSocketDebuggerUrl: string }[];
+  const target = tabs.find(t => t.type === "page");
+  assert.ok(target);
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise<void>((ok, bad) => { ws!.addEventListener("open", () => ok(), { once: true }); ws!.addEventListener("error", () => bad(Error("Chrome socket error")), { once: true }); });
+  ws.addEventListener("message", e => {
+    const m = JSON.parse(String(e.data));
+    if (m.id) {
+      const p = pending.get(m.id);
+      if (!p) return;
+      pending.delete(m.id);
+      if (m.error) p.bad(Error(m.error.message)); else p.ok(m.result);
+    } else if (m.method === "Runtime.exceptionThrown") exceptions.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  });
+  await send("Page.enable");
+  await send("Runtime.enable");
+  await send("Network.enable");
+  await send("Network.setBlockedURLs", { urls: ["https://*", "http://babelii.diofis.net/*"] });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  const fixture = Array.from({ length: 24 }, (_, i) => ({
+    code: "SMOKE" + i, name: "Paket Smoke " + i, operator: i % 2 ? "XL" : "Telkomsel", catalogue: "data-package",
+    price: 10000 + i * 1000, price_type: "fixed", currency: "IDR", available: true,
+    volume_gb: 10 + i, validity_days: 30, buy_url: "https://babelii.diofis.net/guest/order?product_code=SMOKE" + i,
+  }));
+  // This executes before React on every navigation, so all API traffic is local.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: 
+    "(() => { const data = " + JSON.stringify(fixture) + "; " +
+    "const nativeFetch = window.fetch.bind(window); const mock = window.__bliicSmoke = { calls: 0, mode: 'ok', conditional: 0 }; " +
+    "window.fetch = async (input, init) => { const url = new URL(String(input), location.href); " +
+    "if (url.origin === location.origin) return nativeFetch(input, init); " +
+    "if (!url.pathname.endsWith('/catalogue/ibp')) throw new Error('External fetch blocked'); " +
+    "mock.calls++; const etag = new Headers(init?.headers).get('If-None-Match'); if (etag) mock.conditional++; " +
+    "if (mock.mode === 'broken') return new Response(JSON.stringify({data: [], meta:{total:1}}), {status:200}); " +
+    "if (etag) return new Response(null,{status:304}); " +
+    "return new Response(JSON.stringify({data, meta:{total:data.length}}),{status:200,headers:{'Content-Type':'application/json','ETag':'\"smoke-v1\"'}}); }; })();"
+  });
+  await send("Page.navigate", { url: origin + "/#katalog" });
+  await check("cold load and catalogue", "document.querySelector('.count')?.textContent.includes('24 paket')");
+  await check("single initial request", "window.__bliicSmoke.calls === 1");
+  await check("safe checkout link", "!!document.querySelector('a[data-buy-link][href^=\"https://babelii.diofis.net/guest/order?product_code=SMOKE\"]')");
+  await evaluate("document.querySelector('#tab-katalog').focus(); document.querySelector('#tab-katalog').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
+  await check("keyboard tab navigation", "document.activeElement?.id === 'tab-rekomendasi' && document.querySelector('#active-panel').getAttribute('aria-labelledby') === 'tab-rekomendasi' && !!document.querySelector('.form')");
+  await evaluate("document.querySelector('#tab-bantu').click(); true");
+  await check("wizard rendering", "!!document.querySelector('[role=progressbar]')");
+  await evaluate("document.querySelector('#tab-operator').click(); true");
+  await check("operator rendering", "!!document.querySelector('.adv-title')");
+  await evaluate("document.querySelector('#tab-katalog').click(); true");
+  await check("catalogue restored", "document.querySelector('.count')?.textContent.includes('24 paket')");
+  await evaluate("document.querySelector('.updated button').click(); document.querySelector('.updated button').click(); true");
+  await check("conditional refresh and single flight", "window.__bliicSmoke.calls === 2 && window.__bliicSmoke.conditional === 1 && document.querySelector('.updated')?.textContent.includes('Data diperbarui')");
+  await evaluate("window.__bliicSmoke.mode='broken'; document.querySelector('.updated button').click(); true");
+  await check("invalid snapshot preserves displayed catalogue", "document.querySelector('.updated .warn')?.textContent.includes('Gagal menyegarkan') && document.querySelector('.count')?.textContent.includes('24 paket')");
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await check("mobile viewport", "window.innerWidth === 390 && !!document.querySelector('#active-panel')");
+  await send("Page.reload");
+  await check("warm cache survives page reload", "document.querySelector('.count')?.textContent.includes('24 paket') && window.__bliicSmoke.calls === 0");
+  assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
+  console.log("Browser smoke PASS (isolated fixture; no production traffic)");
+} finally {
+  ws?.close();
+  if (chrome.pid && chrome.exitCode === null) {
+    const exited = new Promise<void>(ok => chrome.once("exit", () => ok()));
+    chrome.kill("SIGTERM");
+    await Promise.race([exited, delay(3000)]);
+    if (chrome.exitCode === null) chrome.kill("SIGKILL");
+  }
+  server.closeAllConnections();
+  await new Promise<void>(ok => server.close(() => ok()));
+  await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+}

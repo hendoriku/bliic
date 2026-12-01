@@ -72,6 +72,13 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - Candidate audit reported two remaining moderate issues (glob and minimatch); record rather than force a major-version upgrade. High/critical gate retained. Removed temporary lockfile diagnostic. New CI must validate install, tests, builds and audit before release.
 - Android device execution, browser integration, final deployment approval still outstanding. No merge or deployment.
 
+## Stage 0.10 — final verification, browser gate
+- Run 46738216380 on 0a1c284 passed all 115 unit/regression tests, web production build, dist verification, Android debug and instrumentation APK compilation, and npm high/critical audit. Main JS 317.64 kB (100.48 kB gzip), CSS 16.75 kB (4.18 kB gzip).
+- Residual dev tooling risk: glob/minimatch two moderate issues; high/critical zero. Keep dependency remediation in backlog. No forced upgrade or invented lock metadata.
+- Add dependency-free Chrome headless smoke against production bundle on same PR runner. Local HTTP + synthetic catalogue, browser network block and mocked API. Covers initial load, keyboard tabs, each screen, single-flight ETag refresh, invalid snapshot fallback, mobile viewport, IndexedDB warm reload. Does not execute a purchase or contact production.
+- Browser smoke is pending actual CI. Android instrumentation is compiled, not executed. Manual screen reader, measured interaction latency, real API read-only smoke and release approval remain outstanding.
+- No merge or deployment.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

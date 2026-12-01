@@ -48,3 +48,5 @@ Untuk Google Play diperlukan build release yang ditandatangani (AAB); itu belum 
 PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA mempunyai manifest dan pintasan, tetapi belum mempunyai service worker untuk cold-start offline.
 
 Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu deployment. Lihat [engineering backlog](docs/engineering/pre-feature-hardening.md).
+
+Browser smoke (set `CHROME_BIN` if Chrome is not on PATH): `npm run build && npm run test:browser`. Uses an isolated synthetic catalogue and does not contact the production API.
