@@ -2,7 +2,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { ShoppingCart } from "lucide-react";
 import type { MouseEvent } from "react";
-import type { IbpItem } from "../api/ibp.ts";
+import { safeBuyUrl, type IbpItem } from "../api/ibp.ts";
 
 /**
  * Tombol beli yang dipakai semua tampilan (kartu, daftar, tabel).
@@ -11,8 +11,8 @@ import type { IbpItem } from "../api/ibp.ts";
  */
 export function BuyButton({ item, small = false }: { item: IbpItem; small?: boolean }) {
   const cls = `btn${small ? " sm" : ""}`;
-  if (item.available && item.buyUrl) {
-    const url = item.buyUrl;
+  const url = safeBuyUrl(item.buyUrl, item.code);
+  if (item.available && url) {
     const onClick = (e: MouseEvent) => {
       if (!Capacitor.isNativePlatform()) return;
       e.preventDefault();

@@ -49,3 +49,11 @@ test("cache dari skema lama dihapus agar produk yang sudah tidak dijual tidak mu
   await new Promise((r) => setTimeout(r, 5));
   for (let v = 1; v < SCHEMA_VERSION; v++) assert.equal(kv.has(`ibp:v${v}`), false);
 });
+
+test("timestamp cache tidak valid atau berada di masa depan ditolak", async () => {
+  const kv = memory();
+  for (const at of [NaN, Infinity, 1001]) {
+    await kv.set(CACHE_KEY, { at, etag: null, items });
+    assert.equal(await readCache(kv, 1000), null);
+  }
+});

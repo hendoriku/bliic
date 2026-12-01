@@ -80,6 +80,8 @@ export function App() {
 
   const loadRef = useRef(load);
   loadRef.current = load;
+  const inFlight = useRef(false);
+  const memoryCache = useRef<Awaited<ReturnType<typeof readCache>>>(null);
   const failures = useRef(0); // gagal berturut-turut: dipakai untuk memperlambat polling agar tidak membebani server
 
   // Pemberitahuan singkat saat katalog berubah ("27 paket dihapus, 59 harga berubah").
@@ -96,16 +98,19 @@ export function App() {
    * indikator "Menyegarkan…" dan tidak pernah menggantikan data yang tampil dengan layar error.
    */
   const reload = async ({ force = false, silent = false }: { force?: boolean; silent?: boolean } = {}) => {
-    const cached = await readCache();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+    const cached = memoryCache.current ?? await readCache();
     if (!silent) {
-      if (cached && cached.items.length > 0) {
+      if (cached) {
         const fresh = isFresh(cached) && !force;
         setLoad({ kind: "ok", items: cached.items, at: cached.at, refreshing: !fresh });
         if (fresh) return;
       } else {
         setLoad({ kind: "loading" });
       }
-    } else if (!cached || loadRef.current.kind !== "ok") {
+    } else if (loadRef.current.kind !== "ok") {
       return;
     }
     try {
@@ -113,7 +118,8 @@ export function App() {
       const now = Date.now();
       failures.current = 0;
       if (res.status === "not-modified" && cached) {
-        void writeCache({ ...cached, at: now });
+        memoryCache.current = { ...cached, at: now };
+        void writeCache(memoryCache.current);
         // Data identik: pertahankan referensi `items` agar daftar tidak dirender ulang.
         setLoad((cur) => (cur.kind === "ok" ? { ...cur, at: now, refreshing: false, notice: undefined } : cur));
       } else if (res.status === "ok") {
@@ -122,7 +128,8 @@ export function App() {
           const msg = describeDiff(diffCatalogue(shown.items, res.items));
           if (msg) setToast(`Katalog diperbarui: ${msg}`);
         }
-        void writeCache({ at: now, etag: res.etag, items: res.items });
+        memoryCache.current = { at: now, etag: res.etag, items: res.items };
+        void writeCache(memoryCache.current);
         setLoad({ kind: "ok", items: res.items, at: now, refreshing: false });
       }
     } catch (err) {
@@ -132,6 +139,9 @@ export function App() {
           ? { ...cur, refreshing: false, notice: `Gagal menyegarkan: ${describeError(err)}. Menampilkan data tersimpan.` }
           : { kind: "error", message: describeError(err) },
       );
+    }
+    } finally {
+      inFlight.current = false;
     }
   };
 
@@ -143,7 +153,9 @@ export function App() {
   // membebani server yang membatasi permintaan.
   useEffect(() => {
     let timer = 0;
+    let stopped = false;
     const schedule = () => {
+      if (stopped) return;
       timer = window.setTimeout(tick, Math.min(POLL_MS * 2 ** failures.current, POLL_MS * 5));
     };
     const tick = async () => {
@@ -152,7 +164,7 @@ export function App() {
       schedule();
     };
     schedule();
-    return () => window.clearTimeout(timer);
+    return () => { stopped = true; window.clearTimeout(timer); };
   }, []);
 
   // Segera periksa saat koneksi kembali atau tab dibuka lagi bila data sudah lewat masa segarnya atau penyegaran terakhir gagal.

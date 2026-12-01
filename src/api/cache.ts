@@ -9,7 +9,7 @@ import { createStore, del, get, set } from "idb-keyval";
 import type { IbpItem } from "./ibp.ts";
 
 /** Naikkan bila bentuk IbpItem berubah supaya cache lama dibuang. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const CACHE_KEY = `ibp:v${SCHEMA_VERSION}`;
 /** Server menyatakan data berlaku maksimal 60 detik (cache-control: max-age=60), jadi lebih sering dari ini tidak ada gunanya. */
 export const CACHE_TTL_MS = 60 * 1000;
@@ -68,7 +68,7 @@ export async function readCache(kv: KV | null = defaultKV(), now = Date.now()): 
   void purgeOldSchemas(kv);
   try {
     const v = (await kv?.get(CACHE_KEY)) as Partial<Cached> | undefined;
-    if (!v || typeof v.at !== "number" || !Array.isArray(v.items)) return null;
+    if (!v || typeof v.at !== "number" || !Number.isFinite(v.at) || v.at > now || !Array.isArray(v.items)) return null;
     if (now - v.at > CACHE_MAX_AGE_MS) return null; // terlalu tua: lebih baik muat ulang daripada menampilkan data yang mungkin sudah tidak berlaku
     return { at: v.at, etag: typeof v.etag === "string" ? v.etag : null, items: v.items };
   } catch {

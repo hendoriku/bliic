@@ -40,6 +40,25 @@ const num = (v: unknown): number | null => {
   return null;
 };
 
+const positive = (v: unknown): number | null => {
+  const n = num(v);
+  return n !== null && n > 0 ? n : null;
+};
+
+/** Checkout is limited to the known Babelii guest-order endpoint and matching product. */
+export function safeBuyUrl(value: unknown, code: string): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== "https://babelii.diofis.net" || url.username || url.password ||
+        url.pathname !== "/guest/order" || url.searchParams.getAll("product_code").length !== 1 ||
+        url.searchParams.get("product_code") !== code) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function badgeLabel(b: unknown): string {
   if (typeof b === "string") return b;
   if (b && typeof b === "object") {
@@ -53,13 +72,13 @@ function badgeLabel(b: unknown): string {
 export function normalizeItem(raw: unknown): IbpItem | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  const code = str(o.code);
-  const price = num(o.price);
-  if (!code || price === null) return null;
+  const code = str(o.code).trim();
+  const price = positive(o.price);
+  if (!code || price === null || (o.currency !== undefined && o.currency !== "IDR")) return null;
   const name = str(o.name, code).replace(/\s+/g, " ").trim();
-  const volumeGb = num(o.volume_gb);
-  const validityDays = num(o.validity_days);
-  const ratePerGbDay = num(o.rate_per_gb_day);
+  const volumeGb = positive(o.volume_gb);
+  const validityDays = positive(o.validity_days);
+  const ratePerGbDay = positive(o.rate_per_gb_day);
   return {
     code,
     name,
@@ -75,7 +94,7 @@ export function normalizeItem(raw: unknown): IbpItem | null {
     isSmartPick: o.is_smart_pick === true,
     isWorthIt: o.is_worth_it === true,
     badges: Array.isArray(o.badges) ? o.badges.map(badgeLabel) : [],
-    buyUrl: typeof o.buy_url === "string" ? o.buy_url : null,
+    buyUrl: safeBuyUrl(o.buy_url, code),
     days: durationDays({ validityDays, name }),
     unit: ratePerGbDay !== null ? ratePerGbDay : volumeGb && validityDays ? price / volumeGb / validityDays : null,
     search: `${name} ${code}`.toLowerCase(),
@@ -84,9 +103,14 @@ export function normalizeItem(raw: unknown): IbpItem | null {
 
 export function parseIbp(json: unknown): IbpResult {
   const root = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
-  const list = Array.isArray(json) ? json : Array.isArray(root.data) ? root.data : [];
+  const list = Array.isArray(json) ? json : Array.isArray(root.data) ? root.data : null;
+  if (list === null) throw new ApiError("Format katalog tidak valid", undefined, undefined, "parse");
   const { data: _data, ...extra } = root;
-  return { items: list.map(normalizeItem).filter((i): i is IbpItem => i !== null), extra };
+  const items = list.map(normalizeItem).filter((i): i is IbpItem => i !== null);
+  if (list.length > 0 && items.length === 0) throw new ApiError("Tidak ada item katalog yang valid", undefined, undefined, "parse");
+  const unique = new Map<string, IbpItem>();
+  for (const item of items) if (!unique.has(item.code)) unique.set(item.code, item);
+  return { items: [...unique.values()], extra };
 }
 
 const MAX_PAGES = 200; // pengaman agar tidak berputar tanpa akhir
@@ -118,8 +142,8 @@ function currentPage(root: Record<string, unknown>): number {
  * Mengambil seluruh halaman: mengikuti tautan "next" bila ada, atau menelusuri
  * ?page=2..last_page. Hasil digabung menjadi satu respons ({ ...halaman1, data: semua }).
  */
-export async function fetchAllPages(client: ApiClient, path = IBP_PATH): Promise<unknown> {
-  const first = await client.getJson(path);
+export async function fetchAllPages(client: ApiClient, path = IBP_PATH, initial?: unknown): Promise<unknown> {
+  const first = initial === undefined ? await client.getJson(path) : initial;
   const root = obj(first);
   if (!Array.isArray(root.data)) return first; // bukan bentuk berhalaman
   const all: unknown[] = [...root.data];
@@ -127,18 +151,23 @@ export async function fetchAllPages(client: ApiClient, path = IBP_PATH): Promise
   let pages = 1;
   let next = nextUrl(root);
   if (next) {
+    const visited = new Set<string>();
     while (next && pages < MAX_PAGES) {
+      if (visited.has(next)) throw new ApiError("Pagination katalog berulang", undefined, undefined, "parse");
+      visited.add(next);
       const page = obj(await client.getJson(next));
-      if (!Array.isArray(page.data) || page.data.length === 0) break;
+      if (!Array.isArray(page.data) || page.data.length === 0) throw new ApiError("Halaman katalog tidak lengkap", undefined, undefined, "parse");
       all.push(...page.data);
       pages++;
       next = nextUrl(page);
     }
+    if (next) throw new ApiError("Batas pagination katalog terlampaui", undefined, undefined, "parse");
   } else {
     const last = lastPage(root);
+    if (last !== null && last - currentPage(root) + 1 > MAX_PAGES) throw new ApiError("Batas pagination katalog terlampaui", undefined, undefined, "parse");
     for (let n = currentPage(root) + 1; last !== null && n <= last && pages < MAX_PAGES; n++) {
       const page = obj(await client.getJson(path, { page: n }));
-      if (!Array.isArray(page.data)) break;
+      if (!Array.isArray(page.data) || page.data.length === 0) throw new ApiError("Halaman katalog tidak lengkap", undefined, undefined, "parse");
       all.push(...page.data);
       pages++;
     }
@@ -172,11 +201,14 @@ export type ConditionalResult =
  */
 export async function fetchIbpConditional(client: ApiClient, etag: string | null): Promise<ConditionalResult> {
   const first = await client.getRaw(IBP_PATH, undefined, etag ? { "If-None-Match": etag } : undefined);
-  if (first.status === 304) return { status: "not-modified" };
+  if (first.status === 304) {
+    if (!etag) throw new ApiError("304 tanpa ETag tersimpan", 304, undefined, "parse");
+    return { status: "not-modified" };
+  }
   if (first.status < 200 || first.status >= 300) throw errorFromResponse(IBP_PATH, first);
   if (first.json === null) throw new ApiError(`Respons ${IBP_PATH} bukan JSON`, first.status, first.text.slice(0, 500), "parse");
   const root = obj(first.json);
   const paged = nextUrl(root) !== null || (lastPage(root) ?? 1) > currentPage(root);
-  if (paged) return { status: "ok", items: parseIbp(await fetchAllPages(client)).items, etag: null };
+  if (paged) return { status: "ok", items: parseIbp(await fetchAllPages(client, IBP_PATH, first.json)).items, etag: null };
   return { status: "ok", items: parseIbp(first.json).items, etag: first.headers["etag"] ?? null };
 }

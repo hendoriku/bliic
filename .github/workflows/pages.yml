@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       # Font di-host satu origin dengan aplikasi (tanpa urusan CORS). Bila unduhan gagal,
       # CSS otomatis memakai salinan di server Babelii sebagai cadangan.
       - name: Download Captura font
