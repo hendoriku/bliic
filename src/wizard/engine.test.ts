@@ -125,3 +125,25 @@ test("rekomendasi kuota biasa tidak pernah memuat unlimited murni", () => {
   assert.equal(r.primary?.item.code, "V1");
   assert.equal(r.secondary, null);
 });
+
+test("wizard tidak menyarankan unlimited berdurasi tidak diketahui atau paket kuota per jam", () => {
+  assert.equal(findUnlimitedOption([mk({ code: "U", name: "Unlimited", price: 1000 })], base), null);
+  assert.equal(getRecommendations([mk({ code: "H", volume_gb: 5, validity_days: 0.5, price: 1000 })], base).primary, null);
+});
+
+test("hybrid tetap mengutamakan paket non-Warnet saat hotspot tidak yakin, termasuk skor seri", () => {
+  const mix = [
+    mk({ code: "W", name: "Warnet", price: 1000, volume_gb: 20, validity_days: 1 }),
+    mk({ code: "N", price: 10000, volume_gb: 10, validity_days: 1 }),
+  ];
+  assert.equal(getRecommendations(mix, { ...base, priority: "tidak_yakin" }).primary?.item.code, "N");
+});
+
+test("smart upsell tidak mengutamakan kuota besar yang lebih cepat kedaluwarsa", () => {
+  const mix = [
+    mk({ code: "A", price: 9000, volume_gb: 10, validity_days: 30 }),
+    mk({ code: "B", price: 9500, volume_gb: 12, validity_days: 30 }),
+    mk({ code: "C", price: 10000, volume_gb: 20, validity_days: 1 }),
+  ];
+  assert.equal(getRecommendations(mix, base).secondary?.item.code, "B");
+});

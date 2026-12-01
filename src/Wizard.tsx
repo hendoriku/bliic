@@ -143,7 +143,7 @@ export function Wizard({ items, view, onViewChange }: { items: IbpItem[]; view: 
       rows: ["kuota", "masa"],
       showType: true,
       showPricePerGb: true,
-      highlight: { text: a.priority === "cheapest" ? "Paling Hemat Tunai" : "Paling Pas Dengan Kebutuhanmu", tone: "main" },
+      highlight: { text: a.priority === "cheapest" ? "Pilihan Hemat Tunai" : "Paling Pas Dengan Kebutuhanmu", tone: "main" },
     });
     if (r.secondary) {
       entries.push({
@@ -177,6 +177,7 @@ export function Wizard({ items, view, onViewChange }: { items: IbpItem[]; view: 
         <p className="state">{r.message} Coba ubah jawabanmu, misalnya anggaran atau durasi.</p>
       )}
       {entries.length > 0 && <ItemsView view={view} entries={entries} />}
+      {entries.length > 0 && <p className="summary">Kuota bersyarat dihitung penuh. Dukungan hotspot diperkirakan dari nama paket, bukan jaminan operator. Untuk unlimited, cek FUP dan ketentuan pemakaian sebelum membeli.</p>}
       <div className="wiz-actions">
         <button className="tbtn" onClick={() => setStep(steps.length - 1)}><Undo2 size={16} aria-hidden />Ubah jawaban terakhir</button>
         <button className="btn ghost" onClick={reset}><RotateCcw size={15} aria-hidden />Mulai lagi</button>

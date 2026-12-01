@@ -1,4 +1,5 @@
 import type { IbpItem } from "./api/ibp.ts";
+import { comparableQuota, compareCode } from "./domain/comparable.ts";
 
 export interface Need {
   budget?: number; // harga maksimum (IDR)
@@ -17,7 +18,8 @@ export interface Recommendation {
 export const unitCost = (i: IbpItem): number | null => i.unit;
 
 export function matches(i: IbpItem, n: Need): boolean {
-  if (!i.available) return false;
+  if (!comparableQuota(i)) return false;
+  if ([n.budget, n.minGb, n.minDays].some(v => v !== undefined && (!Number.isFinite(v) || v < 0))) return false;
   if (n.catalogue && i.catalogue !== n.catalogue) return false;
   if (n.operator && i.operator !== n.operator) return false;
   if (n.budget !== undefined && i.price > n.budget) return false;
@@ -27,9 +29,10 @@ export function matches(i: IbpItem, n: Need): boolean {
 }
 
 export function recommend(items: IbpItem[], n: Need, limit = 5): Recommendation[] {
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
   const ok = items.filter((i) => matches(i, n));
   const costOf = (i: IbpItem) => unitCost(i) ?? Number.POSITIVE_INFINITY;
-  ok.sort((a, b) => costOf(a) - costOf(b) || a.price - b.price);
+  ok.sort((a, b) => costOf(a) - costOf(b) || a.price - b.price || compareCode(a, b));
   return ok.slice(0, limit).map((item) => ({ item, reason: explain(item, ok[0] === item) || undefined }));
 }
 

@@ -3,6 +3,7 @@
 // Yang diukur HANYA yang ada di data: harga per GB, ragam paket, ukuran kuota, dan tanda kualitas dari API
 // (Worth It / Smart Pick). Kualitas sinyal dan cakupan tidak ada di data, jadi tidak ikut dinilai.
 import type { IbpItem } from "../api/ibp.ts";
+import { comparableQuota, compareCode } from "../domain/comparable.ts";
 import { MIN_DAILY_GB, type Usage } from "../wizard/engine.ts";
 
 export type Horizon = "harian" | "mingguan" | "bulanan" | "panjang" | "tidak_yakin";
@@ -70,14 +71,14 @@ const median = (sorted: number[]): number => {
 };
 
 /** Paket yang bisa dibandingkan: tersedia, kuota dan masa aktif (>= 1 hari) diketahui. */
-const comparable = (i: IbpItem): boolean => i.available && !!i.volumeGb && i.volumeGb > 0 && i.days !== null && i.days >= 1;
+const comparable = (i: IbpItem): boolean => comparableQuota(i, 1) && i.operator.trim() !== "" && i.operator !== "-";
 
 export function fitsProfile(i: IbpItem, p: Profile): boolean {
   if (!comparable(i)) return false;
   const range = HORIZON_RANGE[p.horizon];
-  if (range && (i.days! < range[0] || i.days! > range[1])) return false;
+  if (range && (i.validityDays! < range[0] || i.validityDays! > range[1])) return false;
   if (i.price > MAX_PRICE[p.budget]) return false;
-  return i.volumeGb! / i.days! >= MIN_DAILY_GB[p.usage];
+  return i.volumeGb! / i.validityDays! >= MIN_DAILY_GB[p.usage];
 }
 
 export function rankOperators(items: readonly IbpItem[], p: Profile): Ranking {
@@ -90,8 +91,8 @@ export function rankOperators(items: readonly IbpItem[], p: Profile): Ranking {
     const best3 = rates.slice(0, 3).reduce((a, b) => a + b, 0) / Math.min(3, rates.length);
     const maxGb = Math.max(...pk.map((i) => i.volumeGb!));
     const quality = pk.filter((i) => i.isWorthIt || i.isSmartPick).length / pk.length;
-    const byRate = [...pk].sort((a, b) => a.price / a.volumeGb! - b.price / b.volumeGb! || a.price - b.price);
-    const sample = p.priority === "besar" ? [...pk].sort((a, b) => b.volumeGb! - a.volumeGb! || a.price - b.price)[0] : byRate[0];
+    const byRate = [...pk].sort((a, b) => a.price / a.volumeGb! - b.price / b.volumeGb! || a.price - b.price || compareCode(a, b));
+    const sample = p.priority === "besar" ? [...pk].sort((a, b) => b.volumeGb! - a.volumeGb! || a.price - b.price || compareCode(a, b))[0] : byRate[0];
     return { operator, n: pk.length, rate: 0.5 * median(rates) + 0.5 * best3, maxGb, quality, sample };
   });
 
@@ -125,13 +126,17 @@ export function rankOperators(items: readonly IbpItem[], p: Profile): Ranking {
 
   // Penanda keunggulan hanya bermakna bila ada pembanding.
   if (results.length > 1) {
-    const top = <K extends keyof OperatorResult>(k: K, dir: 1 | -1) => results.reduce((a, b) => ((b[k] as number) * dir > (a[k] as number) * dir ? b : a));
-    top("ratePerGb", -1).strengths.push("hemat");
-    top("matches", 1).strengths.push("variasi");
-    top("maxGb", 1).strengths.push("besar");
+    const mark = (k: "ratePerGb" | "matches" | "maxGb", dir: 1 | -1, strength: Strength) => {
+      const best = Math.max(...results.map(r => r[k] * dir));
+      const winners = results.filter(r => r[k] * dir === best);
+      if (winners.length < results.length) for (const winner of winners) winner.strengths.push(strength);
+    };
+    mark("ratePerGb", -1, "hemat");
+    mark("matches", 1, "variasi");
+    mark("maxGb", 1, "besar");
   }
 
-  results.sort((a, b) => b.score - a.score || a.ratePerGb - b.ratePerGb);
+  results.sort((a, b) => b.score - a.score || a.ratePerGb - b.ratePerGb || a.operator.localeCompare(b.operator, "id"));
   return { results, unmatched };
 }
 
@@ -140,6 +145,8 @@ export type Relaxation = "budget" | "usage" | "horizon";
 export interface Recommendation extends Ranking {
   /** Syarat yang dilonggarkan agar ada hasil (null = profil terpenuhi apa adanya). */
   relaxed: Relaxation | null;
+  /** Semua syarat yang benar-benar diubah, bukan hanya tahap terakhir. */
+  relaxedConstraints: Relaxation[];
   /** Bila anggaran dilonggarkan: harga paket termurah yang memenuhi syarat lainnya. */
   neededPrice: number | null;
 }
@@ -150,16 +157,21 @@ export interface Recommendation extends Ranking {
  */
 export function recommendOperators(items: readonly IbpItem[], p: Profile): Recommendation {
   const first = rankOperators(items, p);
-  if (first.results.length > 0) return { ...first, relaxed: null, neededPrice: null };
+  if (first.results.length > 0) return { ...first, relaxed: null, relaxedConstraints: [], neededPrice: null };
 
   const noBudget: Profile = { ...p, budget: "gt150" };
   const noUsage: Profile = { ...noBudget, usage: "tidak_yakin" };
   const noHorizon: Profile = { ...noUsage, horizon: "tidak_yakin" };
+  const relaxedConstraints: Relaxation[] = [];
+  let previous = p;
   for (const [relaxed, q] of [["budget", noBudget], ["usage", noUsage], ["horizon", noHorizon]] as const) {
+    if (q.budget === previous.budget && q.usage === previous.usage && q.horizon === previous.horizon) continue;
+    relaxedConstraints.push(relaxed);
+    previous = q;
     const r = rankOperators(items, q);
     if (r.results.length === 0) continue;
     const neededPrice = relaxed === "budget" ? Math.min(...items.filter((i) => fitsProfile(i, q)).map((i) => i.price)) : null;
-    return { ...r, relaxed, neededPrice };
+    return { ...r, relaxed, relaxedConstraints, neededPrice };
   }
-  return { ...first, relaxed: null, neededPrice: null };
+  return { ...first, relaxed: null, relaxedConstraints: [], neededPrice: null };
 }

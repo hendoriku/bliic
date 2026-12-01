@@ -27,7 +27,7 @@ const valueOf = (i: IbpItem, key: SortKey): Value => {
   switch (key) {
     case "price": return i.price;
     case "volume": return i.volumeGb;
-    case "validity": return i.validityDays;
+    case "validity": return i.days;
     case "unit": return unitCost(i);
     case "name": return i.name.toLowerCase();
     case "operator": return i.operator.toLowerCase();

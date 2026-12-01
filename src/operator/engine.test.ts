@@ -122,3 +122,17 @@ test("tidak ada data yang bisa dibandingkan: hasil kosong tanpa pelonggaran", ()
   const r = recommendOperators([mk("A", 5000, null, null)], base);
   assert.deepEqual([r.results.length, r.relaxed], [0, null]);
 });
+
+test("pelonggaran kumulatif melaporkan semua syarat yang berubah", () => {
+  const r = recommendOperators(many("A", 8, 10000, 3, 30), { ...base, budget: "lt15", usage: "berat", horizon: "harian" });
+  assert.deepEqual(r.relaxedConstraints, ["budget", "usage", "horizon"]);
+  const alreadyOpen = recommendOperators(many("A", 8, 1000, 3, 30), { ...base, usage: "berat" });
+  assert.deepEqual(alreadyOpen.relaxedConstraints, ["usage"]);
+});
+
+test("operator tidak menebak masa aktif dari judul atau memberi keunggulan palsu saat seri", () => {
+  assert.equal(rankOperators([mk("A", 5000, 10, null, { name: "A 7 Hari" })], base).results.length, 0);
+  const r = rankOperators([...many("B", 8, 1000), ...many("A", 8, 1000)], base);
+  assert.deepEqual(r.results.map(x => x.operator), ["A", "B"]);
+  assert.ok(r.results.every(x => x.strengths.length === 0));
+});

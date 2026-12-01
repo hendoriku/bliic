@@ -14,11 +14,17 @@ export const isUnlimited = (i: Pick<IbpItem, "volumeGb" | "name">): boolean =>
  * ("... 28D", "... 7 Days", "... 3 Jam" -> 0,125 hari). null jika tidak terbaca.
  */
 export function durationDays(i: Pick<IbpItem, "validityDays" | "name">): number | null {
-  if (i.validityDays !== null && i.validityDays > 0) return i.validityDays;
+  if (i.validityDays !== null && Number.isFinite(i.validityDays) && i.validityDays > 0) return i.validityDays;
   const d = i.name.match(/(\d+(?:[.,]\d+)?)\s*(?:d|hari|days?)\b/i);
-  if (d) return Number(d[1].replace(",", "."));
+  if (d) {
+    const n = Number(d[1].replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
   const h = i.name.match(/(\d+(?:[.,]\d+)?)\s*(?:jam|hr|hours?)\b/i);
-  if (h) return Number(h[1].replace(",", ".")) / 24;
+  if (h) {
+    const n = Number(h[1].replace(",", ".")) / 24;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
   return null;
 }
 

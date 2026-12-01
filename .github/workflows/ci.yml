@@ -2,8 +2,7 @@ name: CI quality gate
 
 on:
   pull_request:
-  push:
-    branches: ['engineering/**']
+
 
 permissions:
   contents: read
