@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeItem } from "../api/ibp.ts";
+import { addWatch, comparisonMetrics, decodeWatchlist, MAX_COMPARE, MAX_WATCH, observeWatchlist, toggleComparison } from "./model.ts";
+const item = (code = "A", price = 10000) => normalizeItem({ code, name: code, operator: "XL", price, volume_gb: 10, validity_days: 5, available: true, price_type: "fixed", currency: "IDR" })!;
+test("comparison uses structured quota and duration rather than inferred days or server rate", () => {
+  assert.deepEqual(comparisonMetrics({...item(), unit: 999}), {price:10000,volume:10,validity:5,perGb:1000,perDay:2000,perGbDay:200});
+  assert.equal(comparisonMetrics({...item(), validityDays:null, days:5}).perDay,null);
+  assert.equal(comparisonMetrics({...item(), volumeGb:null}).perGb,null);
+  assert.equal(comparisonMetrics({...item(), currency:"USD"}).price,null);
+});
+test("comparison caps three codes and supports deselection", () => {
+  const codes = Array.from({length:MAX_COMPARE}, (_, i) => String(i));
+  assert.equal(toggleComparison(codes,"X"),codes);
+  assert.deepEqual(toggleComparison(codes,"0"),["1","2"]);
+  assert.deepEqual(toggleComparison([],"A"),["A"]);
+});
+test("watch stores actual snapshot not synthetic history", () => {
+  const w = addWatch([],item(),100);
+  assert.deepEqual(w[0].first,{at:100,price:10000,available:true});
+  assert.deepEqual(w[0].last,w[0].first);
+  assert.equal(addWatch(w,item(),200),w);
+});
+test("watch preserves baseline and distinguishes unavailable and missing", () => {
+  const w = addWatch([],item(),100);
+  const next = observeWatchlist(w,[{...item("A",9000),available:false}],200);
+  assert.equal(next[0].first.price,10000);
+  assert.deepEqual(next[0].last,{at:200,price:9000,available:false});
+  const missing = observeWatchlist(next,[],300);
+  assert.equal(missing[0].last,null);
+  assert.equal(missing[0].checkedAt,300);
+  assert.equal(observeWatchlist(missing,[item()],200),missing);
+  assert.equal(observeWatchlist(missing,[item()],300),missing);
+  assert.equal(observeWatchlist(missing,[item()],400)[0].last?.price,10000);
+});
+test("watch ignores corrupt records and duplicate codes; caps storage", () => {
+  const w = addWatch([],item(),100);
+  assert.deepEqual(decodeWatchlist(JSON.stringify([null,{},...w,...w])),w);
+  assert.deepEqual(decodeWatchlist("{bad"),[]);
+  assert.deepEqual(decodeWatchlist(JSON.stringify([{...w[0],checkedAt:0}])),[]);
+  const many = Array.from({length:MAX_WATCH+2},(_,i)=>({...w[0],code:String(i)}));
+  assert.equal(decodeWatchlist(JSON.stringify(many)).length,MAX_WATCH);
+  const full = decodeWatchlist(JSON.stringify(many));
+  assert.equal(addWatch(full,item("X"),100),full);
+});
+test("invalid observation cannot become watch", () => {
+  assert.deepEqual(addWatch([],item(),NaN),[]);
+  assert.deepEqual(addWatch([],{...item(),price:-1},100),[]);
+});

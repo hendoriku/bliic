@@ -12,6 +12,8 @@ import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
 import { recommend, type Need } from "./recommend.ts";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
+import { PackageTools } from "./shortlist/PackageTools.tsx";
+import { useWatchlist } from "./shortlist/useWatchlist.ts";
 import { Explorer } from "./explorer/Explorer.tsx";
 import { OperatorAdvisor } from "./OperatorAdvisor.tsx";
 import { Wizard } from "./Wizard.tsx";
@@ -49,6 +51,7 @@ type Load =
 
 export function App() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
   const [now, setNow] = useState(() => Date.now());
@@ -258,7 +261,7 @@ export function App() {
                 </button>
               </div>
             )}
-            {tab === "katalog" && <Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} />}
+            {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
             {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} />}
             {tab === "bantu" && <Wizard items={load.items} view={view} onViewChange={setView} />}
             {tab === "operator" && <OperatorAdvisor items={load.items} onSeeCatalog={seeCatalog} />}

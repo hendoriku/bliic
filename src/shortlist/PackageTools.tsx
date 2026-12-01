@@ -1,0 +1,98 @@
+import { useDeferredValue, useMemo, useState } from "react";
+import type { IbpItem } from "../api/ibp.ts";
+import { BuyButton } from "../components/BuyButton.tsx";
+import { formatDateTime, gb, rupiah, rupiahPrecise } from "../format.ts";
+import { comparisonMetrics, MAX_COMPARE, MAX_WATCH, toggleComparison } from "./model.ts";
+import type { useWatchlist } from "./useWatchlist.ts";
+
+type Watchlist = ReturnType<typeof useWatchlist>;
+const money = (n: number | null) => n === null ? "—" : rupiahPrecise(n);
+const signed = (n: number) => n === 0 ? "Tidak berubah" : (n > 0 ? "+" : "−") + rupiah(Math.abs(n));
+export function PackageTools({ items, at, watch }: { items: IbpItem[]; at: number; watch: Watchlist }) {
+  const [open, setOpen] = useState(false);
+  const [compare, setCompare] = useState<string[]>([]);
+  return (
+    <details className="cost-planner package-tools" onToggle={e => setOpen(e.currentTarget.open)}>
+      <summary>Bandingkan & pantau paket{watch.list.length > 0 ? ` · ${watch.list.length} dipantau` : ""}</summary>
+      {open && <ToolsBody items={items} at={at} watch={watch} compare={compare} setCompare={setCompare} />}
+    </details>
+  );
+}
+
+function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]; at: number; watch: Watchlist; compare: string[]; setCompare: (v: string[]) => void }) {
+  const [query, setQuery] = useState("");
+  const q = useDeferredValue(query).trim().toLowerCase();
+  const index = useMemo(() => new Map(items.map(i => [i.code, i])), [items]);
+  const results = useMemo(() => {
+    if (!q) return [];
+    const found: IbpItem[] = [];
+    for (const i of items) {
+      if (i.search.includes(q) || i.operator.toLowerCase().includes(q)) found.push(i);
+      if (found.length >= 8) break;
+    }
+    return found;
+  }, [items, q]);
+  const saved = new Set(watch.list.map(w => w.code));
+  const toggle = (code: string) => setCompare(toggleComparison(compare, code));
+  const chosen = compare.map(code => ({ code, item: index.get(code) }));
+  return (
+    <div className="planner-body">
+      <p className="planner-muted">Pilih maksimal {MAX_COMPARE} paket untuk membandingkan, atau simpan maksimal {MAX_WATCH} paket untuk memantau perubahan.</p>
+      <label className="tool-search">Cari nama, operator, atau kode
+        <input id="package-tools-query" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Mis. XL 10GB" />
+      </label>
+      {q && <div className="tool-options">
+        {results.length === 0 && <p className="planner-muted">Paket tidak ditemukan.</p>}
+        {results.map(i => <div className="tool-option" key={i.code}>
+          <div><strong>{i.name}</strong><small>{i.operator} · {rupiah(i.price)} · {i.available ? "Tersedia" : "Habis"} · {i.code}</small></div>
+          <div className="tool-actions">
+            <button type="button" className="tbtn" data-compare-code={i.code} aria-pressed={compare.includes(i.code)} disabled={!compare.includes(i.code) && compare.length >= MAX_COMPARE} onClick={() => toggle(i.code)}>{compare.includes(i.code) ? "Dipilih" : "Bandingkan"}</button>
+            <button type="button" className="tbtn" data-watch-code={i.code} aria-pressed={saved.has(i.code)} disabled={!saved.has(i.code) && watch.list.length >= MAX_WATCH} onClick={() => saved.has(i.code) ? watch.remove(i.code) : watch.add(i, at)}>{saved.has(i.code) ? "Disimpan" : "Pantau"}</button>
+          </div>
+        </div>)}
+      </div>}
+      <div className="bar"><h2 className="h2">Perbandingan ({compare.length}/{MAX_COMPARE})</h2>{compare.length > 0 && <button type="button" className="tbtn" onClick={() => setCompare([])}>Kosongkan</button>}</div>
+      {chosen.length === 0 ? <p className="planner-muted">Cari paket di atas untuk mulai membandingkan.</p> :
+        <div className="comparison-scroll" tabIndex={0} role="region" aria-label="Tabel perbandingan paket">
+          <table className="comparison-table">
+            <thead><tr><th scope="col">Metrik</th>{chosen.map(({ code, item }) => <th scope="col" key={code} data-compared={code}>{item?.name ?? code}<br/><button type="button" className="tbtn sm" aria-label={`Hapus ${code} dari perbandingan`} onClick={() => toggle(code)}>Hapus</button></th>)}</tr></thead>
+            <tbody>{([
+              ["Operator", (i: IbpItem) => i.operator],
+              ["Status", (i: IbpItem) => i.available ? "Tersedia" : "Habis"],
+              ["Harga", (i: IbpItem) => money(comparisonMetrics(i).price)],
+              ["Kuota", (i: IbpItem) => gb(comparisonMetrics(i).volume)],
+              ["Masa aktif", (i: IbpItem) => { const n = comparisonMetrics(i).validity; return n === null ? "—" : `${n} hari`; }],
+              ["Rp / GB", (i: IbpItem) => money(comparisonMetrics(i).perGb)],
+              ["Rp / hari", (i: IbpItem) => money(comparisonMetrics(i).perDay)],
+              ["Rp / GB / hari", (i: IbpItem) => money(comparisonMetrics(i).perGbDay)],
+            ] as [string, (i: IbpItem) => string][]).map(([label, render]) => <tr key={label}><th scope="row">{label}</th>{chosen.map(({code,item}) => <td key={code}>{item ? render(item) : "Tidak di katalog"}</td>)}</tr>)}
+            <tr><th scope="row">Pesan</th>{chosen.map(({code,item}) => <td key={code}>{item ? <BuyButton item={item} small/> : "—"}</td>)}</tr></tbody>
+          </table>
+        </div>}
+      <p className="planner-muted">Metrik dihitung dari kuota dan masa aktif terstruktur; tanda — berarti tidak diketahui atau tidak dapat dihitung. Kuota khusus, FUP dan pembatasan operator mungkin berlaku.</p>
+      <div className="bar"><h2 className="h2">Watchlist ({watch.list.length}/{MAX_WATCH})</h2>{watch.list.length > 0 && <button type="button" className="tbtn" onClick={watch.clear}>Hapus semua</button>}</div>
+      <p className="planner-muted">Disimpan hanya di perangkat ini sampai dihapus. Harga awal dan pengamatan terakhir berasal dari katalog yang diterima aplikasi. Tidak ada pemantauan saat aplikasi ditutup atau notifikasi latar belakang.</p>
+      {!watch.persisted && <p role="status" className="planner-muted">Penyimpanan lokal tidak tersedia; watchlist hanya bertahan selama sesi ini.</p>}
+      {watch.list.length === 0 ? <p className="planner-muted">Belum ada paket dipantau.</p> : <div className="planner-results">
+        {watch.list.map(w => {
+          const item = index.get(w.code);
+          return <article className="planner-result" key={w.code} data-watched={w.code}>
+            <h3>{w.name}</h3><p className="planner-muted">{w.operator} · {w.code}</p>
+            <dl className="planner-metrics">
+              <div><dt>Harga awal</dt><dd>{rupiah(w.first.price)}</dd></div>
+              <div><dt>Pengamatan terakhir</dt><dd>{w.last ? rupiah(w.last.price) : "Tidak di katalog"}</dd></div>
+              <div><dt>Perubahan sejak awal</dt><dd data-watch-delta={w.last ? w.last.price - w.first.price : undefined}>{w.last ? signed(w.last.price - w.first.price) : "—"}</dd></div>
+              <div><dt>Stok awal → terakhir</dt><dd>{w.first.available ? "Tersedia" : "Habis"} → {w.last ? (w.last.available ? "Tersedia" : "Habis") : "Tidak di katalog"}</dd></div>
+            </dl>
+            <p className="planner-muted">Awal: {formatDateTime(w.first.at)} · Diperiksa: {formatDateTime(w.checkedAt)}</p>
+            <div className="tool-actions">
+              <button type="button" className="tbtn" disabled={!compare.includes(w.code) && compare.length >= MAX_COMPARE} onClick={() => toggle(w.code)}>{compare.includes(w.code) ? "Dipilih" : "Bandingkan"}</button>
+              <button type="button" className="tbtn" aria-label={`Hapus ${w.code} dari watchlist`} onClick={() => watch.remove(w.code)}>Hapus</button>
+              {item && <BuyButton item={item} small/>}
+            </div>
+          </article>;
+        })}
+      </div>}
+    </div>
+  );
+}

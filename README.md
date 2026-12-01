@@ -55,3 +55,5 @@ For controlled release acceptance, see [release runbook](docs/engineering/releas
 
 ## Product development
 See [product roadmap](docs/product/roadmap.md). In Rekomendasi, the optional cost simulator estimates whole repeat-purchase cost from daily GB and a 7/30/90-day horizon using the existing catalogue; operator restrictions and actual prices can differ.
+
+In Katalog, **Bandingkan & pantau paket** compares up to three packages and saves up to twenty local watchlist entries. Observations use existing complete catalogue snapshots; no background notifications or extra network requests.

@@ -9,9 +9,13 @@ Positioning: Internet Decision Intelligence — compare, plan and understand the
 - Reuse the existing catalogue and validated checkout; no backend writes/new API calls, no personal data. Unit and browser regression tests, CI evidence required.
 - Preserve RC2 hardening baseline and release authorization separately.
 
+## P2/P3 — Package comparison and local watchlist (implemented, CI pending)
+- Catalogue expandable tools; bounded search (8), compare up to 3 packages using structured price/quota/validity and computed unit economics. Unknown metrics stay unknown, missing items do not become out-of-stock.
+- Explicit user save/remove, up to 20 records; local storage only, no account or personal identifier, no server writes, retained until removed. Baseline and latest observed snapshot; no fabricated history, no background notification. Storage failure falls back to current session.
+- Update watchlist from newer complete validated snapshots already received by App, even outside Catalogue; ignore older cached snapshots. Existing checkout safety reused.
+- P1 run 46742832794: 125 unit tests, production build and two planner browser checks passed; browser script failed on duplicate top-level CDP const declaration. Scope input events to fix; batch P2/P3 with P1 fix.
+
 ## Proposed next features (not yet implemented)
-1. Side-by-side shortlist (2–3 packages): total price, duration, quota, per-GB and per-day economics, caveats; client-only.
-2. Local watchlist and observed price/stock changes: snapshot timestamps, no fabricated historical data or notifications while closed; retention/consent before adding storage.
 3. Smarter recommendation transparency: explain exclusions, trade-offs and relative savings against a user-selected baseline; never claim savings against arbitrary market averages.
 4. Structured effective quota/FUP/hotspot support: coordinate additive public API fields with Babelii producer, evidence and explicit unknown handling before ranking by restrictions.
 5. Multi-package purchase planning: only after renewal/stacking rules are known; avoid optimizing fictional combinations.
