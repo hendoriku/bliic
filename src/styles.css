@@ -318,3 +318,12 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .comparison-table th, .comparison-table td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 100px; }
 .comparison-table thead th { min-width: 140px; overflow-wrap: anywhere; background: var(--chip); }
 .comparison-table th[scope="row"] { font-weight: 500; color: var(--muted); }
+
+/* Explainable ranking: use existing tokens, keep the detail panel optional. */
+.recommendation-evidence { margin: 12px 0 16px; }
+.recommendation-exclusions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); gap: 8px; margin: 10px 0; }
+.recommendation-exclusions > div { min-width:0; padding:8px; border:1px solid var(--line); border-radius:8px; }
+.recommendation-exclusions dt { overflow-wrap:anywhere; }
+.evidence-comparison { display:grid; gap:8px; }
+.evidence-comparison h3 { font-size:14px; margin:4px 0; }
+.evidence-comparison label { display:grid; gap:4px; color:var(--muted); font-size:13px; min-width:0; }

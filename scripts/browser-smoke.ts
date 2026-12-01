@@ -124,6 +124,14 @@ try {
   await check("cost simulation hard total budget", "document.querySelector('.planner-body [role=status]')?.textContent.includes('Tidak ada paket') && document.querySelectorAll('[data-plan-cost]').length === 0");
   await evaluate("(() => { const e=document.querySelector('#planner-budget'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,''); e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   await check("cost simulation restores and reuses catalogue", "document.querySelectorAll('[data-plan-cost]').length === 3 && window.__bliicSmoke.calls === 1");
+  await evaluate("document.querySelector('.recommendation-evidence summary').click(); true");
+  await check("recommendation explanation count", "document.querySelector('#recommendation-count')?.textContent.includes('24 dari 24')");
+  await evaluate("(() => { const e=document.querySelector('#recommend-objective'); e.value='price'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  await check("objective changes ranking", "document.querySelector('#recommend-candidate')?.value === 'SMOKE0' && document.querySelector('#recommend-objective')?.value === 'price'");
+  await evaluate("(() => { const e=document.querySelector('#recommend-baseline'); e.value='SMOKE1'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  await check("explicit recommendation baseline", "document.querySelector('[data-tradeoff-price]')?.dataset.tradeoffPrice === '-1000' && window.__bliicSmoke.calls===1");
+  await evaluate("(() => { const e=document.querySelector('input[placeholder=\"mis. 50000\"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1'); e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
+  await check("no silent relaxation and reconciled exclusion", "document.querySelector('[data-exclusion=budget]')?.textContent==='24' && !document.querySelector('[data-recommend-tradeoff]')");
   await evaluate("document.querySelector('#tab-bantu').click(); true");
   await check("wizard rendering", "!!document.querySelector('[role=progressbar]')");
   await evaluate("document.querySelector('#tab-operator').click(); true");

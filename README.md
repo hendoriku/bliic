@@ -57,3 +57,5 @@ For controlled release acceptance, see [release runbook](docs/engineering/releas
 See [product roadmap](docs/product/roadmap.md). In Rekomendasi, the optional cost simulator estimates whole repeat-purchase cost from daily GB and a 7/30/90-day horizon using the existing catalogue; operator restrictions and actual prices can differ.
 
 In Katalog, **Bandingkan & pantau paket** compares up to three packages and saves up to twenty local watchlist entries. Observations use existing complete catalogue snapshots; no background notifications or extra network requests.
+
+Recommendation ranking offers four explicit economic objectives, a reconciled explanation of excluded packages, and user-selected baseline comparison. Nominal catalogue quota is not verified unrestricted quota; see [P5 contract proposal](docs/product/quota-contract-proposal.md).

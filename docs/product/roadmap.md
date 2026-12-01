@@ -15,8 +15,13 @@ Positioning: Internet Decision Intelligence — compare, plan and understand the
 - Update watchlist from newer complete validated snapshots already received by App, even outside Catalogue; ignore older cached snapshots. Existing checkout safety reused.
 - P1 run 46742832794: 125 unit tests, production build and two planner browser checks passed; browser script failed on duplicate top-level CDP const declaration. Scope input events to fix; batch P2/P3 with P1 fix.
 
+## P4 — Recommendation intelligence (implemented, CI pending)
+- P1–P3 verified at 5b9ae6e, CI 46743653274: 131 unit tests, 31 browser checks, web/Android builds and high/critical audit passed; 104.48 kB gzip main JS.
+- Explicit ranking objective: purchase price, price/GB, price/day or price/GB/day. Compute from structured fields rather than rounded producer rates; deterministic ties.
+- Reconciled, exclusive first-failure exclusions; no automatic relaxation. User-selected baseline from displayed results and eligible lowest-price candidate; separate purchase-price, quota, validity and metric differences. Never imply guaranteed cash savings.
+- P5 contract audit completed, see [proposal](quota-contract-proposal.md). Nominal, observed and unrestricted volume are different concepts; producer review required. No backend changes.
+
 ## Proposed next features (not yet implemented)
-3. Smarter recommendation transparency: explain exclusions, trade-offs and relative savings against a user-selected baseline; never claim savings against arbitrary market averages.
 4. Structured effective quota/FUP/hotspot support: coordinate additive public API fields with Babelii producer, evidence and explicit unknown handling before ranking by restrictions.
 5. Multi-package purchase planning: only after renewal/stacking rules are known; avoid optimizing fictional combinations.
 

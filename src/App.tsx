@@ -10,7 +10,8 @@ import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
-import { recommend, type Need } from "./recommend.ts";
+import { analyzeRecommendations, OBJECTIVES, OBJECTIVE_LABEL, type Objective, type Need } from "./recommend.ts";
+import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
 import { PackageTools } from "./shortlist/PackageTools.tsx";
 import { useWatchlist } from "./shortlist/useWatchlist.ts";
@@ -304,6 +305,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
   const [minGb, setMinGb] = useState("");
   const [minDays, setMinDays] = useState("");
   const [op, setOp] = useState("");
+  const [objective, setObjective] = useState<Objective>("gb-day");
 
   const ops = useMemo(() => uniq(items, (i) => i.operator), [items]);
 
@@ -313,14 +315,15 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
     minDays: minDays ? Number(minDays) : undefined,
     operator: op || undefined,
   };
-  const results = useMemo(() => recommend(items, need), [items, budget, minGb, minDays, op]);
+  const analysis = useMemo(() => analyzeRecommendations(items, need, objective), [items, budget, minGb, minDays, op, objective]);
+  const results = analysis.results;
   const entries = useMemo(() => results.map(r => ({ item: r.item, note: r.reason, showType: true })), [results]);
 
   return (
     <section>
       <CostPlanner items={items} />
       <form className="form" onSubmit={(e) => e.preventDefault()}>
-        <label>Budget maksimum (Rp)
+        <label>Anggaran maksimum per pembelian (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />
         </label>
         <label>Kuota minimum (GB)
@@ -335,13 +338,20 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
             {ops.map((o) => <option key={o}>{o}</option>)}
           </select>
         </label>
+        <label>Prioritas pengurutan
+          <select id="recommend-objective" value={objective} onChange={e => setObjective(e.target.value as Objective)}>
+            {OBJECTIVES.map(o => <option key={o} value={o}>{OBJECTIVE_LABEL[o]}</option>)}
+          </select>
+        </label>
       </form>
+      <p className="planner-muted" role="status">{analysis.valid ? `${analysis.matched} paket sesuai kriteria · ${results.length} ditampilkan` : "Kriteria tidak valid."}</p>
+      <RecommendationEvidence analysis={analysis}/>
       <div className="bar">
         <h2 className="h2">Rekomendasi untuk Anda</h2>
         <ViewToggle view={view} onChange={onViewChange} />
       </div>
       {results.length === 0 ? (
-        <p className="state">Belum ada paket yang cocok. Coba longgarkan budget, kuota, atau masa aktif.</p>
+        <p className="state">Tidak ada paket yang ditampilkan. Periksa kriteria atau alasan pengecualian di atas.</p>
       ) : (
         <ItemsView entries={entries} view={view} />
       )}
