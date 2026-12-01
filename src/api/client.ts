@@ -83,7 +83,7 @@ export class ApiClient {
 
   /**
    * GET tanpa interpretasi skema. Mencoba ulang untuk kegagalan jaringan, timeout, 5xx, dan 429
-   * (menghormati Retry-After, maksimal 8 detik). Bila setelah semua percobaan masih 5xx/429, responsnya
+   * (Retry-After di atas 8 detik dikembalikan ke pemanggil, bukan dipotong). Bila setelah semua percobaan masih 5xx/429, responsnya
    * dikembalikan apa adanya agar pemanggil bisa membuat error yang tepat.
    */
   async getRaw(
@@ -109,9 +109,12 @@ export class ApiClient {
         });
         const text = await res.text();
         if ((res.status >= 500 || res.status === 429) && attempt < this.retries) {
-          const ra = res.status === 429 ? parseRetryAfter(res.headers.get("retry-after")) : null;
-          await sleep(Math.min(ra ?? backoff, MAX_WAIT_MS));
-          continue;
+          const ra = parseRetryAfter(res.headers.get("retry-after"));
+          if (ra === null || ra <= MAX_WAIT_MS) {
+            await sleep(Math.min(ra ?? backoff, MAX_WAIT_MS));
+            continue;
+          }
+          // Do not retry earlier than the server allows; caller schedules the next attempt.
         }
         let json: unknown = null;
         try {

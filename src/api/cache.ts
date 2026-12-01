@@ -9,7 +9,7 @@ import { createStore, del, get, set } from "idb-keyval";
 import type { IbpItem } from "./ibp.ts";
 
 /** Naikkan bila bentuk IbpItem berubah supaya cache lama dibuang. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const CACHE_KEY = `ibp:v${SCHEMA_VERSION}`;
 /** Server menyatakan data berlaku maksimal 60 detik (cache-control: max-age=60), jadi lebih sering dari ini tidak ada gunanya. */
 export const CACHE_TTL_MS = 60 * 1000;
@@ -69,7 +69,7 @@ export async function readCache(kv: KV | null = defaultKV(), now = Date.now()): 
   try {
     const v = (await kv?.get(CACHE_KEY)) as Partial<Cached> | undefined;
     if (!v || typeof v.at !== "number" || !Number.isFinite(v.at) || v.at > now || !Array.isArray(v.items)) return null;
-    if (now - v.at > CACHE_MAX_AGE_MS) return null; // terlalu tua: lebih baik muat ulang daripada menampilkan data yang mungkin sudah tidak berlaku
+    if (!isUsableAge(v.at, now)) return null; // terlalu tua: lebih baik muat ulang daripada menampilkan data yang mungkin sudah tidak berlaku
     return { at: v.at, etag: typeof v.etag === "string" ? v.etag : null, items: v.items };
   } catch {
     return null;
@@ -84,4 +84,12 @@ export async function writeCache(c: Cached, kv: KV | null = defaultKV()): Promis
   }
 }
 
-export const isFresh = (c: Pick<Cached, "at">, now = Date.now()): boolean => now - c.at < CACHE_TTL_MS;
+export const isUsableAge = (at: number, now = Date.now()): boolean =>
+  Number.isFinite(at) && at <= now && now - at <= CACHE_MAX_AGE_MS;
+
+export const isFresh = (c: Pick<Cached, "at">, now = Date.now()): boolean =>
+  isUsableAge(c.at, now) && now - c.at < CACHE_TTL_MS;
+
+/** Backoff for ordinary failures, never earlier than Retry-After. Clamp to browser timer range. */
+export const pollDelay = (failures: number, notBefore = 0, now = Date.now()): number =>
+  Math.min(2_147_483_647, Math.max(Math.min(POLL_MS * 2 ** Math.min(failures, 3), POLL_MS * 5), notBefore - now));

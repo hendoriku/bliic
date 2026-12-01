@@ -19,11 +19,11 @@ export function BuyButton({ item, small = false }: { item: IbpItem; small?: bool
       void Browser.open({ url });
     };
     return (
-      <a className={cls} href={url} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+      <a className={cls} data-buy-link="" aria-label={`Beli ${item.name}`} href={url} target="_blank" rel="noopener noreferrer" onClick={onClick}>
         <ShoppingCart size={small ? 14 : 16} strokeWidth={2.2} aria-hidden />
         Beli
       </a>
     );
   }
-  return <span className={`${cls} disabled`}>{item.available ? "Beli" : "Habis"}</span>;
+  return <span className={`${cls} disabled`}>{item.available ? "Tidak tersedia" : "Habis"}</span>;
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CACHE_KEY, CACHE_MAX_AGE_MS, CACHE_TTL_MS, SCHEMA_VERSION, isFresh, readCache, writeCache, type KV } from "./cache.ts";
+import { CACHE_KEY, CACHE_MAX_AGE_MS, CACHE_TTL_MS, SCHEMA_VERSION, isFresh, isUsableAge, pollDelay, POLL_MS, readCache, writeCache, type KV } from "./cache.ts";
 import { normalizeItem } from "./ibp.ts";
 
 const memory = (): KV & { has(k: string): boolean } => {
@@ -56,4 +56,16 @@ test("timestamp cache tidak valid atau berada di masa depan ditolak", async () =
     await kv.set(CACHE_KEY, { at, etag: null, items });
     assert.equal(await readCache(kv, 1000), null);
   }
+});
+
+test("umur snapshot memori mengikuti batas cache yang sama", () => {
+  assert.equal(isUsableAge(1000, 1000 + CACHE_MAX_AGE_MS), true);
+  assert.equal(isUsableAge(1000, 1001 + CACHE_MAX_AGE_MS), false);
+  assert.equal(isFresh({ at: 1001 }, 1000), false);
+});
+
+test("polling menghormati cooldown server dan backoff normal", () => {
+  assert.equal(pollDelay(0, 0, 1000), POLL_MS);
+  assert.equal(pollDelay(20, 0, 1000), POLL_MS * 5);
+  assert.equal(pollDelay(1, 601000, 1000), 600000);
 });

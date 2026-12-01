@@ -185,9 +185,40 @@ export async function fetchAllPages(client: ApiClient, path = IBP_PATH, initial?
   return { ...root, data, _pages: pages };
 }
 
+/**
+ * Validate a complete network snapshot before replacing the last known catalogue.
+ * parseIbp remains usable for deliberately sampled fixtures.
+ * Open-price items are valid API records but cannot be compared in this fixed-price client.
+ */
+export function parseNetworkIbp(json: unknown): IbpResult {
+  const root = obj(json);
+  const list = Array.isArray(json) ? json : root.data;
+  if (!Array.isArray(list)) throw new ApiError("Format katalog tidak valid", undefined, undefined, "parse");
+  const total = obj(root.meta).total;
+  if (total !== undefined && (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0 || total !== list.length)) {
+    throw new ApiError("Jumlah katalog tidak sesuai meta.total", undefined, undefined, "parse");
+  }
+  const seen = new Set<string>();
+  const fixed: unknown[] = [];
+  for (const raw of list) {
+    const row = obj(raw);
+    const code = str(row.code).trim();
+    if (!code || seen.has(code) || typeof row.available !== "boolean" || row.currency !== "IDR") {
+      throw new ApiError("Identitas, stok, atau mata uang katalog tidak valid", undefined, undefined, "parse");
+    }
+    seen.add(code);
+    if (row.price_type === "open" && row.price === null) continue;
+    if (row.price_type !== "fixed" || !normalizeItem(raw)) {
+      throw new ApiError("Harga katalog tidak valid", undefined, undefined, "parse");
+    }
+    fixed.push(raw);
+  }
+  return parseIbp(Array.isArray(json) ? fixed : { ...root, data: fixed });
+}
+
 /** Ambil semua halaman dari jaringan. */
 export async function fetchIbp(client: ApiClient): Promise<IbpResult> {
-  return parseIbp(await fetchAllPages(client));
+  return parseNetworkIbp(await fetchAllPages(client));
 }
 
 export type ConditionalResult =
@@ -209,6 +240,6 @@ export async function fetchIbpConditional(client: ApiClient, etag: string | null
   if (first.json === null) throw new ApiError(`Respons ${IBP_PATH} bukan JSON`, first.status, first.text.slice(0, 500), "parse");
   const root = obj(first.json);
   const paged = nextUrl(root) !== null || (lastPage(root) ?? 1) > currentPage(root);
-  if (paged) return { status: "ok", items: parseIbp(await fetchAllPages(client, IBP_PATH, first.json)).items, etag: null };
-  return { status: "ok", items: parseIbp(first.json).items, etag: first.headers["etag"] ?? null };
+  if (paged) return { status: "ok", items: parseNetworkIbp(await fetchAllPages(client, IBP_PATH, first.json)).items, etag: null };
+  return { status: "ok", items: parseNetworkIbp(first.json).items, etag: first.headers["etag"] ?? null };
 }

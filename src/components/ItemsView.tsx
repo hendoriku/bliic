@@ -98,8 +98,8 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
       case "Home": next = 0; break;
       case "End": next = n - 1; break;
       case "Enter": {
-        const url = entries[active]?.item.buyUrl;
-        if (url && entries[active].item.available) window.open(url, "_blank", "noopener,noreferrer");
+        // Use the same validated link and native click handler as the visible BuyButton.
+        t.querySelector<HTMLAnchorElement>("a[data-buy-link]")?.click();
         e.preventDefault();
         return;
       }

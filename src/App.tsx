@@ -1,7 +1,7 @@
 import { Calculator, Library, RadioTower, RefreshCw, TriangleAlert, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiClient, ApiError } from "./api/client.ts";
-import { isFresh, POLL_MS, readCache, STALE_WARN_MS, writeCache } from "./api/cache.ts";
+import { isFresh, isUsableAge, pollDelay, readCache, STALE_WARN_MS, writeCache } from "./api/cache.ts";
 import { describeDiff, diffCatalogue } from "./api/diff.ts";
 import { formatAge, formatDateTime } from "./format.ts";
 import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
@@ -10,7 +10,7 @@ import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
-import { recommend, unitCost, type Need } from "./recommend.ts";
+import { recommend, type Need } from "./recommend.ts";
 import { Explorer } from "./explorer/Explorer.tsx";
 import { OperatorAdvisor } from "./OperatorAdvisor.tsx";
 import { Wizard } from "./Wizard.tsx";
@@ -81,6 +81,7 @@ export function App() {
   const loadRef = useRef(load);
   loadRef.current = load;
   const inFlight = useRef(false);
+  const retryNotBefore = useRef(0);
   const memoryCache = useRef<Awaited<ReturnType<typeof readCache>>>(null);
   const failures = useRef(0); // gagal berturut-turut: dipakai untuk memperlambat polling agar tidak membebani server
 
@@ -98,10 +99,12 @@ export function App() {
    * indikator "Menyegarkan…" dan tidak pernah menggantikan data yang tampil dengan layar error.
    */
   const reload = async ({ force = false, silent = false }: { force?: boolean; silent?: boolean } = {}) => {
-    if (inFlight.current) return;
+    if (inFlight.current || Date.now() < retryNotBefore.current) return;
     inFlight.current = true;
     try {
-    const cached = memoryCache.current ?? await readCache();
+    const remembered = memoryCache.current;
+    const cached = remembered && isUsableAge(remembered.at) ? remembered : await readCache();
+    memoryCache.current = cached;
     if (!silent) {
       if (cached) {
         const fresh = isFresh(cached) && !force;
@@ -117,6 +120,7 @@ export function App() {
       const res = await fetchIbpConditional(client, cached?.etag ?? null);
       const now = Date.now();
       failures.current = 0;
+      retryNotBefore.current = 0;
       if (res.status === "not-modified" && cached) {
         memoryCache.current = { ...cached, at: now };
         void writeCache(memoryCache.current);
@@ -134,8 +138,9 @@ export function App() {
       }
     } catch (err) {
       failures.current++;
+      if (err instanceof ApiError && err.retryAfterMs !== undefined) retryNotBefore.current = Date.now() + err.retryAfterMs;
       setLoad((cur) =>
-        cur.kind === "ok"
+        cur.kind === "ok" && isUsableAge(cur.at)
           ? { ...cur, refreshing: false, notice: `Gagal menyegarkan: ${describeError(err)}. Menampilkan data tersimpan.` }
           : { kind: "error", message: describeError(err) },
       );
@@ -156,11 +161,14 @@ export function App() {
     let stopped = false;
     const schedule = () => {
       if (stopped) return;
-      timer = window.setTimeout(tick, Math.min(POLL_MS * 2 ** failures.current, POLL_MS * 5));
+      timer = window.setTimeout(tick, pollDelay(failures.current, retryNotBefore.current));
     };
     const tick = async () => {
       const cur = loadRef.current;
-      if (document.visibilityState === "visible" && cur.kind === "ok" && !cur.refreshing) await reload({ silent: true });
+      if (document.visibilityState === "visible" && navigator.onLine !== false) {
+        if (cur.kind === "ok" && !cur.refreshing) await reload({ silent: true });
+        else if (cur.kind === "error") await reload({ force: true });
+      }
       schedule();
     };
     schedule();
@@ -173,7 +181,7 @@ export function App() {
   useEffect(() => {
     const refreshIfNeeded = () => {
       const cur = loadRef.current;
-      if (cur.kind === "loading" || (cur.kind === "ok" && cur.refreshing)) return;
+      if (navigator.onLine === false || cur.kind === "loading" || (cur.kind === "ok" && cur.refreshing)) return;
       const needs = cur.kind === "error" || (cur.kind === "ok" && (!!cur.notice || !isFresh({ at: cur.at })));
       if (!needs || Date.now() - lastAttempt.current < 15_000) return;
       lastAttempt.current = Date.now();
@@ -213,7 +221,13 @@ export function App() {
             <button className="tbtn" onClick={() => void reload({ force: true })}><RefreshCw size={15} aria-hidden />Coba lagi</button>
           </div>
         )}
-        {load.kind === "ok" && (
+        {load.kind === "ok" && !isUsableAge(load.at, now) && (
+          <div className="state error" role="alert">
+            <p>Data katalog terlalu lama. Segarkan untuk melihat harga dan ketersediaan terbaru.</p>
+            <button className="tbtn" onClick={() => void reload({ force: true })}>Segarkan</button>
+          </div>
+        )}
+        {load.kind === "ok" && isUsableAge(load.at, now) && (
           <>
             {!load.refreshing && now - load.at > STALE_WARN_MS && (
               <div className="stale" role="status">
@@ -279,6 +293,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
     operator: op || undefined,
   };
   const results = useMemo(() => recommend(items, need), [items, budget, minGb, minDays, op]);
+  const entries = useMemo(() => results.map(r => ({ item: r.item, note: r.reason, showType: true })), [results]);
 
   return (
     <section>
@@ -306,7 +321,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
       {results.length === 0 ? (
         <p className="state">Belum ada paket yang cocok. Coba longgarkan budget, kuota, atau masa aktif.</p>
       ) : (
-        <ItemsView entries={results.map((r) => ({ item: r.item, note: r.reason, showType: true }))} view={view} />
+        <ItemsView entries={entries} view={view} />
       )}
     </section>
   );

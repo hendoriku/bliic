@@ -20,6 +20,22 @@ Production branch: `claude/wonderful-ptolemy-e4t37p`. Pushes there automatically
 - No change to scoring weights or economic metric; API semantics still require producer validation.
 - CI runs on PR events only to avoid duplicate push and PR builds; production workflows unchanged.
 
+## Sprint 12 — bounded hardening checkpoints
+1. Batch 2 CI passed (run 46734591576).
+2. Public IBP v1 contract reviewed: complete response, meta.total, boolean availability, fixed/open price, 60s freshness, ETag. No structured hotspot/FUP fields.
+3. Network snapshot count validated separately from sampled fixtures.
+4. Reject malformed stock, currency and duplicate identity instead of optimistic availability.
+5. Exclude valid open-price rows from the fixed-price client without treating them as malformed.
+6. Do not retry early when Retry-After exceeds the inline wait cap.
+7. Apply server cooldown to automatic/manual refresh; retry initial errors on visible/online polling.
+8. Apply cache age limits to memory and displayed snapshots as well as disk.
+9. Keyboard purchase uses the same validated BuyButton and native handler.
+10. Stabilize recommendation entries and cancel superseded PR CI runs.
+11. Add missing Operator shortcut in PWA manifest and correct README.
+12. Add offline regression tests and validate IBP in the explicitly invoked read-only smoke script. CI pending for this commit.
+
+Scope: no feature expansion, no write to the API producer, no live smoke invocation, no production merge/deploy. Public contract only; no private implementation copied into this public repository. Runtime integration, bundle metrics, actual Android execution and dependency audit remain open.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

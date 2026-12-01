@@ -3,7 +3,7 @@
 // disimpan ke fixtures/ibp.json untuk dasar skema dan unit test.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ApiClient } from "../src/api/client.ts";
-import { IBP_PATH } from "../src/api/ibp.ts";
+import { IBP_PATH, parseNetworkIbp } from "../src/api/ibp.ts";
 
 const DEFAULT_PATHS = [
   "/catalogue",
@@ -37,7 +37,8 @@ for (const path of paths) {
         : "non-json";
     const cors = r.headers["access-control-allow-origin"] ?? "-";
     console.log(`${ok ? "OK  " : "FAIL"} ${path}  ${r.status}  ${r.contentType ?? "-"}  ${shape}  CORS:${cors}`);
-    if (path === IBP_PATH && r.json !== null) {
+    if (path === IBP_PATH && ok) {
+      parseNetworkIbp(r.json);
       mkdirSync("fixtures", { recursive: true });
       writeFileSync("fixtures/ibp.json", JSON.stringify(r.json, null, 2));
       console.log("     tersimpan: fixtures/ibp.json");

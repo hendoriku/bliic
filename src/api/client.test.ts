@@ -75,3 +75,11 @@ test("respons bukan JSON berjenis parse", async () => {
   const { client } = scripted([new Response("<html>", { status: 200 })]);
   await assert.rejects(client.getJson("/x"), (e: unknown) => e instanceof ApiError && e.kind === "parse");
 });
+
+test("Retry-After panjang tidak dipotong menjadi retry prematur", async () => {
+  for (const status of [429, 503]) {
+    const { client, calls } = scripted([new Response("wait", { status, headers: { "retry-after": "120" } }), json({ ok: 1 })]);
+    await assert.rejects(client.getJson("/x"), (e: unknown) => e instanceof ApiError && e.retryAfterMs === 120000);
+    assert.equal(calls(), 1);
+  }
+});

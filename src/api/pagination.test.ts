@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ApiClient } from "./client.ts";
-import { fetchAllPages, fetchIbpConditional, parseIbp, normalizeItem, safeBuyUrl } from "./ibp.ts";
+import { fetchAllPages, fetchIbpConditional, parseIbp, parseNetworkIbp, normalizeItem, safeBuyUrl } from "./ibp.ts";
 
 const BASE = "https://api.test/public-api/v1";
-const item = (n: number) => ({ code: `P${n}`, name: `Paket ${n}`, price: 1000 + n });
+const item = (n: number) => ({ code: `P${n}`, name: `Paket ${n}`, price: 1000 + n, price_type: "fixed", currency: "IDR", available: true });
 
 const clientFor = (handler: (url: URL) => unknown) => {
   const calls: string[] = [];
@@ -154,4 +154,25 @@ test("conditional pagination tidak mengunduh halaman pertama dua kali", async ()
 test("304 tanpa ETag ditolak", async () => {
   const { client } = clientWith(() => new Response(null, { status: 304 }));
   await assert.rejects(fetchIbpConditional(client, null), /304 tanpa ETag/);
+});
+
+test("snapshot jaringan memvalidasi meta.total sebelum mengganti katalog", async () => {
+  const { client } = clientFor(() => ({ data: [item(1)], meta: { total: 2 } }));
+  await assert.rejects(fetchIbpConditional(client, null), /meta.total/);
+  assert.equal(parseNetworkIbp({ data: [], meta: { total: 0 } }).items.length, 0);
+});
+
+test("stok harus boolean pada respons jaringan dan kode tidak boleh ganda", () => {
+  for (const available of [undefined, null, "false", 0]) {
+    assert.throws(() => parseNetworkIbp({ data: [{ ...item(1), available }] }), /stok/);
+  }
+  assert.throws(() => parseNetworkIbp({ data: [item(1), item(1)] }), /Identitas/);
+  assert.equal(parseNetworkIbp({ data: [{ ...item(1), available: false }] }).items[0].available, false);
+});
+
+test("harga terbuka sah tetapi tidak dibandingkan sebagai harga tetap", () => {
+  const open = { ...item(1), price: null, price_type: "open" };
+  assert.deepEqual(parseNetworkIbp({ data: [open, item(2)], meta: { total: 2 } }).items.map(i => i.code), ["P2"]);
+  assert.equal(parseNetworkIbp({ data: [open], meta: { total: 1 } }).items.length, 0);
+  assert.throws(() => parseNetworkIbp({ data: [{ ...item(1), price: -1 }] }), /Harga katalog/);
 });
