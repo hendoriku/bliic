@@ -59,3 +59,5 @@ See [product roadmap](docs/product/roadmap.md). In Rekomendasi, the optional cos
 In Katalog, **Bandingkan & pantau paket** compares up to three packages and saves up to twenty local watchlist entries. Observations use existing complete catalogue snapshots; no background notifications or extra network requests.
 
 Recommendation ranking offers four explicit economic objectives, a reconciled explanation of excluded packages, and user-selected baseline comparison. Nominal catalogue quota is not verified unrestricted quota; see [P5 contract proposal](docs/product/quota-contract-proposal.md).
+
+The optional quota sensitivity tool compares nominal cost with an explicitly selected hypothetical usable-quota percentage. It is not actual quota evidence, does not alter rankings, and needs no new API requests. Draft observation parsing remains disconnected from live data until producer contract review.

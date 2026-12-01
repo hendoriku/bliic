@@ -15,15 +15,22 @@ Positioning: Internet Decision Intelligence — compare, plan and understand the
 - Update watchlist from newer complete validated snapshots already received by App, even outside Catalogue; ignore older cached snapshots. Existing checkout safety reused.
 - P1 run 46742832794: 125 unit tests, production build and two planner browser checks passed; browser script failed on duplicate top-level CDP const declaration. Scope input events to fix; batch P2/P3 with P1 fix.
 
-## P4 — Recommendation intelligence (implemented, CI pending)
+## P4 — Recommendation intelligence (verified)
+- Commit 5371dca, CI 46745315502: 138 unit tests, 35 browser checks, web and Android builds, security threshold passed; main JS 106.25 kB gzip.
 - P1–P3 verified at 5b9ae6e, CI 46743653274: 131 unit tests, 31 browser checks, web/Android builds and high/critical audit passed; 104.48 kB gzip main JS.
 - Explicit ranking objective: purchase price, price/GB, price/day or price/GB/day. Compute from structured fields rather than rounded producer rates; deterministic ties.
 - Reconciled, exclusive first-failure exclusions; no automatic relaxation. User-selected baseline from displayed results and eligible lowest-price candidate; separate purchase-price, quota, validity and metric differences. Never imply guaranteed cash savings.
 - P5 contract audit completed, see [proposal](quota-contract-proposal.md). Nominal, observed and unrestricted volume are different concepts; producer review required. No backend changes.
 
+## P5 — Quota sensitivity and evidence foundation (client implementation, CI pending)
+- Optional scenario in Rekomendasi: select a matching package, explicitly select hypothetical usable share (25/50/75/100%), daily usage and 7/30/90-day horizon. Compare repeat-purchase cost against 100% nominal assumption. No implicit scenario, no mutation of catalogue/rankings, no new storage/network or checkout change.
+- Draft observation validator is test-only and not imported into live catalogue normalization. Strict numeric/source/UTC timestamps, 30-day freshness (proposed from producer's existing correction policy), absent/invalid/future/stale distinguished. Observation never implies unrestricted quota. Unknown proposed fields cannot change production recommendations.
+- Rechecked Laravel main c3637a91026d9832bf4a1d8b3ffa1e737d56a2ed: CardPresenter/OpenAPI/DynamicCatalogueService still expose nominal volume and validity, not observation or restrictions. Await reviewed producer contract before integration.
+- 9 unit tests and 4 browser checks added. No backend writes, production calls or deployment.
+
 ## Proposed next features (not yet implemented)
-4. Structured effective quota/FUP/hotspot support: coordinate additive public API fields with Babelii producer, evidence and explicit unknown handling before ranking by restrictions.
-5. Multi-package purchase planning: only after renewal/stacking rules are known; avoid optimizing fictional combinations.
+- Reviewed P5 producer integration: structured observation, verified quota breakdown/FUP/hotspot and renewal semantics. Only activate ranking once evidence is authoritative.
+- P6 multi-package planning: first define allowed renewal/stacking/operator constraints; no claim of optimal actual purchase without producer evidence.
 
 ## Quality gate
 Maintain fast startup and virtualized catalogue, no new API requests for local tools, accessible keyboard/mobile layout, reusable pure domain functions. Batch code changes before CI; no production deployment without explicit approval. 

@@ -12,6 +12,7 @@ import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
 import { analyzeRecommendations, OBJECTIVES, OBJECTIVE_LABEL, type Objective, type Need } from "./recommend.ts";
 import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
+import { QuotaScenario } from "./quota/QuotaScenario.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
 import { PackageTools } from "./shortlist/PackageTools.tsx";
 import { useWatchlist } from "./shortlist/useWatchlist.ts";
@@ -346,6 +347,7 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
       </form>
       <p className="planner-muted" role="status">{analysis.valid ? `${analysis.matched} paket sesuai kriteria · ${results.length} ditampilkan` : "Kriteria tidak valid."}</p>
       <RecommendationEvidence analysis={analysis}/>
+      <QuotaScenario items={analysis.cheapest && !results.some(r=>r.item.code===analysis.cheapest!.code) ? [...results.map(r=>r.item),analysis.cheapest] : results.map(r=>r.item)}/>
       <div className="bar">
         <h2 className="h2">Rekomendasi untuk Anda</h2>
         <ViewToggle view={view} onChange={onViewChange} />

@@ -130,6 +130,14 @@ try {
   await check("objective changes ranking", "document.querySelector('#recommend-candidate')?.value === 'SMOKE0' && document.querySelector('#recommend-objective')?.value === 'price'");
   await evaluate("(() => { const e=document.querySelector('#recommend-baseline'); e.value='SMOKE1'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await check("explicit recommendation baseline", "document.querySelector('[data-tradeoff-price]')?.dataset.tradeoffPrice === '-1000' && window.__bliicSmoke.calls===1");
+  await evaluate("document.querySelector('.quota-scenario summary').click(); true");
+  await check("quota scenario has no implicit assumption", "!!document.querySelector('#quota-scenario-share') && document.querySelector('#quota-scenario-share').value==='' && !document.querySelector('[data-quota-scenario]')");
+  await evaluate("(() => { const e=document.querySelector('#quota-scenario-package'); e.value='SMOKE0'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  await check("scenario requires explicit share", "document.querySelector('#quota-scenario-package').value==='SMOKE0' && !document.querySelector('[data-quota-scenario]')");
+  await evaluate("(() => { const e=document.querySelector('#quota-scenario-share'); e.value='50'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  await check("quota sensitivity 50 percent", "document.querySelector('[data-nominal-cost]')?.dataset.nominalCost==='30000' && document.querySelector('[data-scenario-cost]')?.dataset.scenarioCost==='60000' && document.querySelector('[data-extra-cost]')?.dataset.extraCost==='30000'");
+  await evaluate("(() => { const e=document.querySelector('#quota-scenario-share'); e.value='100'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  await check("nominal scenario and ranking unchanged", "document.querySelector('[data-scenario-cost]')?.dataset.scenarioCost==='30000' && document.querySelector('[data-extra-cost]')?.dataset.extraCost==='0' && document.querySelector('#recommend-candidate').value==='SMOKE0' && window.__bliicSmoke.calls===1");
   await evaluate("(() => { const e=document.querySelector('input[placeholder=\"mis. 50000\"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1'); e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   await check("no silent relaxation and reconciled exclusion", "document.querySelector('[data-exclusion=budget]')?.textContent==='24' && !document.querySelector('[data-recommend-tradeoff]')");
   await evaluate("document.querySelector('#tab-bantu').click(); true");
