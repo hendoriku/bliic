@@ -59,6 +59,13 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - Select :app:assembleDebug and :app:assembleDebugAndroidTest explicitly. Keep the app instrumentation compile gate; no global Kotlin version override or suppression. Third-party library instrumentation conflict recorded separately; if app scope still fails, inspect its dependency graph before alignment.
 - npm audit executes after a successful npm ci even if a later independent check fails. No merge or deployment. New CI pending.
 
+## Batch 5.2 — security remediation and CI efficiency
+- Run 46737240935: web checks passed; app instrumentation dependency resolution failed on Maven Central HTTP 429 (JUnit/Hamcrest), not a proven app code or Kotlin failure. Retry only that observed transient condition once, with cooldown. Keep app compile gate.
+- npm audit independently reported 1 critical (cross-spawn GHSA-ghv9-86vm-4v8m) and 5 moderate findings in the dev/build dependency tree. Critical fixed release is cross-spawn 7.1.0 according to upstream advisory. Do not bypass the gate or invent integrity hashes.
+- CI temporarily generates a candidate package-lock patch via non-forced npm audit fix, package-lock-only and ignore-scripts, on the runner; no write access or automatic commit. Audit failure remains blocking. Review the actual diff before committing and remove diagnostic after remediation.
+- Classify cumulative PR diff conservatively: docs-only skips installs/builds; app/build changes include Android; dependency/workflow changes include audit. Ready-for-review runs full gate. Same-repo PR can write its scoped Gradle cache, foreign fork remains read-only. Existing production workflows untouched.
+- No merge or deployment. New CI pending.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

@@ -2,6 +2,7 @@ name: CI quality gate
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
@@ -18,25 +19,88 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Classify changes against PR base
+        id: scope
+        shell: bash
+        run: |
+          web=false
+          android=false
+          audit=false
+          if [[ "${{ github.event.action }}" == ready_for_review ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            web=true; android=true; audit=true
+          else
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/*|*.md|LICENSE|LICENSE.txt) ;;
+                *)
+                  web=true
+                  case "$path" in
+                    src/*|public/*|android/*|capacitor.config.ts|index.html|package.json|package-lock.json|vite.config.ts|tsconfig.json|scripts/*|.github/workflows/*)
+                      android=true ;;
+                  esac
+                  case "$path" in
+                    package.json|package-lock.json|.npmrc|.github/workflows/*) audit=true ;;
+                  esac
+                  ;;
+              esac
+            done < <(git diff --name-only --no-renames -z HEAD^1 HEAD)
+          fi
+          printf 'web=%s\nandroid=%s\naudit=%s\n' "$web" "$android" "$audit" >> "$GITHUB_OUTPUT"
+          printf 'Scope: web=%s android=%s audit=%s\n' "$web" "$android" "$audit"
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.web == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
         id: npm_install
+        if: steps.scope.outputs.web == 'true'
       - run: npm test
+        if: steps.scope.outputs.web == 'true'
       - run: npm run build
+        if: steps.scope.outputs.web == 'true'
       - run: npm run verify:dist
+        if: steps.scope.outputs.web == 'true'
       - name: Sync web assets to Android
+        if: steps.scope.outputs.android == 'true'
         run: npx --no-install cap sync android
       - uses: actions/setup-java@v4
+        if: steps.scope.outputs.android == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.scope.outputs.android == 'true'
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
       - name: Compile Android debug APK and instrumentation APK
+        if: steps.scope.outputs.android == 'true'
         working-directory: android
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if grep -F 'repo.maven.apache.org' "$log" | grep -q 'status code 429'; then
+            echo "::warning::Maven Central rate-limited; retrying once after cooldown"
+            sleep 30
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          else
+            exit 1
+          fi
       - name: Audit npm dependencies (including build tooling)
-        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' }}
+        id: audit
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && steps.scope.outputs.audit == 'true' }}
         run: npm audit --audit-level=high
+      # Temporary diagnostic, no repository write. Remove after reviewed lockfile remediation.
+      - name: Resolve candidate security lockfile patch
+        if: ${{ !cancelled() && steps.audit.outcome == 'failure' }}
+        shell: bash
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          git diff -- package.json package-lock.json
+          echo "::notice::Candidate patch requires review and commit; audit failure remains blocking."
