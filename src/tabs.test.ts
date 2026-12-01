@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_TAB, parseTab, tabHash } from "./tabs.ts";
+import { DEFAULT_TAB, nextTab, parseTab, tabHash } from "./tabs.ts";
 
 test("hash dikenali dalam beberapa bentuk", () => {
   assert.equal(parseTab("#katalog"), "katalog");
@@ -19,4 +19,12 @@ test("kosong atau tak dikenal -> tab bawaan (Bantu Pilih)", () => {
 
 test("tabHash adalah kebalikan parseTab", () => {
   for (const t of ["katalog", "rekomendasi", "bantu", "operator"] as const) assert.equal(parseTab(tabHash(t)), t);
+});
+
+test("navigasi keyboard tab berputar dan mendukung Home/End", () => {
+  assert.equal(nextTab("katalog", "ArrowLeft"), "operator");
+  assert.equal(nextTab("operator", "ArrowRight"), "katalog");
+  assert.equal(nextTab("bantu", "Home"), "katalog");
+  assert.equal(nextTab("bantu", "End"), "operator");
+  assert.equal(nextTab("bantu", "Tab"), null);
 });

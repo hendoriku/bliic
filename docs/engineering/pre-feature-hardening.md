@@ -36,6 +36,15 @@ Production branch: `claude/wonderful-ptolemy-e4t37p`. Pushes there automatically
 
 Scope: no feature expansion, no write to the API producer, no live smoke invocation, no production merge/deploy. Public contract only; no private implementation copied into this public repository. Runtime integration, bundle metrics, actual Android execution and dependency audit remain open.
 
+## Batch 4 — targeted performance and accessibility
+- Previous head f466847 CI passed (run 46735494875).
+- Reuse Intl formatters instead of allocating them per displayed price; regression coverage preserves output.
+- Horizontal tab keyboard navigation, roving tabindex and labelled active panel.
+- View toggle uses native buttons with pressed state rather than incomplete radio keyboard semantics.
+- Virtual-list keyboard moves from the actually focused item; update active index on focus, and support ResizeObserver absence.
+- Respect reduced motion for progress and text buttons.
+- Browser keyboard and screen-reader smoke, Android runtime verification and measured performance remain required. CI pending.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

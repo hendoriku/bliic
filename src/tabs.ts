@@ -12,3 +12,15 @@ export function parseTab(hash: string): Tab {
 }
 
 export const tabHash = (tab: Tab): string => `#${tab}`;
+
+/** Keyboard navigation for horizontal tabs; activation follows focus. */
+export function nextTab(tab: Tab, key: string): Tab | null {
+  const index = TABS.indexOf(tab);
+  switch (key) {
+    case "ArrowLeft": return TABS[(index + TABS.length - 1) % TABS.length];
+    case "ArrowRight": return TABS[(index + 1) % TABS.length];
+    case "Home": return TABS[0];
+    case "End": return TABS[TABS.length - 1];
+    default: return null;
+  }
+}

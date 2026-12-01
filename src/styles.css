@@ -91,7 +91,7 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
 .seg button { border: 0; background: none; color: var(--muted); padding: 7px 14px; font: inherit; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-checked="true"] { background: var(--brand); color: var(--brand-text); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--brand-text); font-weight: 600; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .row.off, .ptable tr.off { opacity: .55; }
@@ -282,3 +282,9 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; max-width: min(92vw, 560px); padding: 10px 12px; border-radius: 12px; background: var(--text); color: var(--bg); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
 .toast .tbtn { color: inherit; text-decoration: underline; margin-left: 4px; }
 .toast svg { flex: none; }
+
+/* Keep keyboard focus visible and respect motion preferences. */
+[role="tabpanel"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .progress div, .tbtn { transition: none; }
+}

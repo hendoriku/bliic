@@ -1,9 +1,12 @@
-export const rupiah = (n: number): string =>
-  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+const rupiahFormat = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const preciseFormat = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 1 });
+const dateTimeFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export const rupiah = (n: number): string => rupiahFormat.format(n);
 
 /** Seperti rupiah(), tapi nilai kecil (<10) memakai 1 desimal agar "Rp 2,6" tidak dibulatkan jadi "Rp 3". */
 export const rupiahPrecise = (n: number): string =>
-  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+  (n < 10 ? preciseFormat : rupiahFormat).format(n);
 
 export const gb = (n: number | null): string => (n === null ? "—" : `${+n.toFixed(2)} GB`);
 export const days = (n: number | null): string => (n === null ? "—" : `${n} hari`);
@@ -20,4 +23,4 @@ export function formatAge(ms: number): string {
 
 /** "12 Nov 2026, 14.11" untuk keterangan (tooltip) waktu pembaruan. */
 export const formatDateTime = (at: number): string =>
-  new Date(at).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  Number.isFinite(at) && Math.abs(at) <= 8.64e15 ? dateTimeFormat.format(at) : "—";

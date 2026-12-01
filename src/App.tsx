@@ -8,7 +8,7 @@ import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
 import { ItemsView } from "./components/ItemsView.tsx";
 import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
-import { parseTab, tabHash, type Tab } from "./tabs.ts";
+import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
 import { VIEWS, VIEW_STORAGE_KEY, type View } from "./view.ts";
 import { recommend, type Need } from "./recommend.ts";
 import { Explorer } from "./explorer/Explorer.tsx";
@@ -206,16 +206,23 @@ export function App() {
           Bli.ic <span>by Babelii</span>
         </h1>
         <p className="subtitle">Internet Package Calculator</p>
-        <nav className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "katalog"} onClick={() => setTab("katalog")}><Library size={16} aria-hidden />Katalog</button>
-          <button role="tab" aria-selected={tab === "rekomendasi"} onClick={() => setTab("rekomendasi")}><Calculator size={16} aria-hidden />Rekomendasi</button>
-          <button role="tab" aria-selected={tab === "bantu"} onClick={() => setTab("bantu")}><WandSparkles size={16} aria-hidden />Bantu Pilih</button>
-          <button role="tab" aria-selected={tab === "operator"} onClick={() => setTab("operator")}><RadioTower size={16} aria-hidden />Operator</button>
+        <nav className="tabs" role="tablist" aria-label="Navigasi utama" onKeyDown={e => {
+          const next = nextTab(tab, e.key);
+          if (next === null) return;
+          e.preventDefault();
+          setTab(next);
+          document.getElementById(`tab-${next}`)?.focus();
+        }}>
+          <button type="button" id="tab-katalog" role="tab" aria-controls="active-panel" tabIndex={tab === "katalog" ? 0 : -1} aria-selected={tab === "katalog"} onClick={() => setTab("katalog")}><Library size={16} aria-hidden />Katalog</button>
+          <button type="button" id="tab-rekomendasi" role="tab" aria-controls="active-panel" tabIndex={tab === "rekomendasi" ? 0 : -1} aria-selected={tab === "rekomendasi"} onClick={() => setTab("rekomendasi")}><Calculator size={16} aria-hidden />Rekomendasi</button>
+          <button type="button" id="tab-bantu" role="tab" aria-controls="active-panel" tabIndex={tab === "bantu" ? 0 : -1} aria-selected={tab === "bantu"} onClick={() => setTab("bantu")}><WandSparkles size={16} aria-hidden />Bantu Pilih</button>
+          <button type="button" id="tab-operator" role="tab" aria-controls="active-panel" tabIndex={tab === "operator" ? 0 : -1} aria-selected={tab === "operator"} onClick={() => setTab("operator")}><RadioTower size={16} aria-hidden />Operator</button>
         </nav>
       </header>
 
       <main>
-        {load.kind === "loading" && <p className="state">Memuat paket…</p>}
+        <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (
           <div className="state error" role="alert">
             <p>Gagal memuat data paket.</p>
@@ -258,6 +265,7 @@ export function App() {
             </p>
           </>
         )}
+        </div>
       </main>
 
       {toast && (

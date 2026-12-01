@@ -36,6 +36,10 @@ function useColumns(el: HTMLElement | null, view: View): number {
     if (view !== "kartu" || !el) return setCols(1);
     const measure = () => setCols(Math.max(1, Math.floor((el.clientWidth + GAP) / (MIN_CARD + GAP))));
     measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
@@ -87,14 +91,16 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
     const t = e.target as HTMLElement;
     if (t.dataset.item === undefined) return; // fokus di tombol/tautan di dalam item: biarkan perilaku bawaan
     const step = view === "kartu" ? cols : 1;
-    let next = active;
+    const current = Number(t.dataset.item);
+    if (!Number.isInteger(current) || current < 0 || current >= n) return;
+    let next = current;
     switch (e.key) {
-      case "ArrowDown": next = active + step; break;
-      case "ArrowUp": next = active - step; break;
-      case "ArrowRight": if (view === "kartu") next = active + 1; else return; break;
-      case "ArrowLeft": if (view === "kartu") next = active - 1; else return; break;
-      case "PageDown": next = active + step * PAGE_JUMP; break;
-      case "PageUp": next = active - step * PAGE_JUMP; break;
+      case "ArrowDown": next = current + step; break;
+      case "ArrowUp": next = current - step; break;
+      case "ArrowRight": if (view === "kartu") next = current + 1; else return; break;
+      case "ArrowLeft": if (view === "kartu") next = current - 1; else return; break;
+      case "PageDown": next = current + step * PAGE_JUMP; break;
+      case "PageUp": next = current - step * PAGE_JUMP; break;
       case "Home": next = 0; break;
       case "End": next = n - 1; break;
       case "Enter": {
@@ -126,7 +132,10 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
       <div className="table-wrap">
         <table className="ptable" {...common}>
           <PackageTableHead sort={sort} onSort={onSort} />
-          <tbody ref={setBox} onKeyDown={onKeyDown}>
+          <tbody ref={setBox} onKeyDown={onKeyDown} onFocus={e => {
+            const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item]");
+            if (el) setActive(Number(el.dataset.item));
+          }}>
             {padTop > 0 && <tr aria-hidden className="spacer" style={{ height: padTop }}><td colSpan={TABLE_COLS} /></tr>}
             {rows.map((v) => (
               <PackageTableRow
@@ -146,7 +155,10 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
 
   // ---- Daftar & Kartu: baris diposisikan absolut ----
   return (
-    <ul ref={setBox} className="vbox" style={{ height: virt.getTotalSize() }} onKeyDown={onKeyDown} {...common}>
+    <ul ref={setBox} className="vbox" style={{ height: virt.getTotalSize() }} onKeyDown={onKeyDown} onFocus={e => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item]");
+      if (el) setActive(Number(el.dataset.item));
+    }} {...common}>
       {rows.map((v) => {
         const first = v.index * cols;
         const slice = entries.slice(first, first + cols);
