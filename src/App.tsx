@@ -8,6 +8,9 @@ import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
 import { ItemsView } from "./components/ItemsView.tsx";
 import { CheckoutContext } from "./components/CheckoutContext.ts";
 import { ShellUpdateNotice } from "./components/ShellUpdateNotice.tsx";
+import { PersonalDashboard } from "./personal/PersonalDashboard.tsx";
+import { useLedger } from "./personal/useLedger.ts";
+import { localDay } from "./personal/model.ts";
 import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
@@ -63,6 +66,7 @@ export function App() {
   const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
   const [compare,setCompare]=useState<string[]>([]);
   const profile=useProfile();
+  const ledger=useLedger();
   const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
@@ -247,12 +251,14 @@ export function App() {
           <button type="button" id="tab-rekomendasi" role="tab" aria-controls="active-panel" tabIndex={tab === "rekomendasi" ? 0 : -1} aria-selected={tab === "rekomendasi"} onClick={() => setTab("rekomendasi")}><Calculator size={16} aria-hidden />Rekomendasi</button>
           <button type="button" id="tab-bantu" role="tab" aria-controls="active-panel" tabIndex={tab === "bantu" ? 0 : -1} aria-selected={tab === "bantu"} onClick={() => setTab("bantu")}><WandSparkles size={16} aria-hidden />Bantu Pilih</button>
           <button type="button" id="tab-operator" role="tab" aria-controls="active-panel" tabIndex={tab === "operator" ? 0 : -1} aria-selected={tab === "operator"} onClick={() => setTab("operator")}><RadioTower size={16} aria-hidden />Operator</button>
+          <button type="button" id="tab-saya" role="tab" aria-controls="active-panel" tabIndex={tab === "saya" ? 0 : -1} aria-selected={tab === "saya"} onClick={() => setTab("saya")}>Internet Saya</button>
         </nav>
       </header>
 
       <main>
         <ShellUpdateNotice/>
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null}/>:<>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (
           <div className="state error" role="alert">
@@ -302,6 +308,7 @@ export function App() {
             </CheckoutContext.Provider>
           </SelectionContext.Provider>
         )}
+        </>}
         </div>
       </main>
 

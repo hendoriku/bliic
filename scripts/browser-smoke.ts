@@ -253,12 +253,30 @@ try {
   await evaluate("document.querySelector('.local-data-controls summary').click(); true");
   await evaluate("Array.from(document.querySelectorAll('.local-data-controls button')).find(b=>b.textContent==='Hapus watchlist').click(); true");
   await check("offline watchlist deletion", "localStorage.getItem('bliic:watchlist:v1')===null");
+  await evaluate("document.querySelector('#tab-saya').click(); true");
+  await check("personal ledger works with expired catalogue offline","!!document.querySelector('.personal-dashboard') && !document.querySelector('.state.error') && window.__bliicSmoke.calls===0");
+  await evaluate("document.querySelector('#personal-add').click(); true");
+  await check("personal entry manual form","!!document.querySelector('.personal-form') && localStorage.getItem('bliic:personal-ledger:v1')===null");
+  await evaluate("(() => { const f=document.querySelector('.personal-form');const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}; for(const [k,v] of Object.entries({name:'Manual test',operator:'XL',price:'60000',purchase:day(0),activation:day(-0),expiry:day(30),quota:'40'}))f.elements[k].value=v; f.requestSubmit(); return true; })()");
+  await check("personal expense recorded without network","document.querySelector('[data-personal-expense]')?.dataset.personalExpense==='60000' && document.querySelector('[data-personal-active]')?.dataset.personalActive==='1' && window.__bliicSmoke.calls===0");
+  await reloadPage();
+  await check("personal ledger survives offline reload","location.hash==='#saya' && document.querySelector('[data-personal-expense]')?.dataset.personalExpense==='60000'");
+  await evaluate("document.querySelector('[data-add-reading]').click(); true");
+  await evaluate("(() => { const f=document.querySelector('.personal-entry form');f.elements.remaining.value='30';f.requestSubmit();return true;})()");
+  await check("manual reading persists without invented forecast","document.querySelector('.personal-readings')?.textContent.includes('30 GB') && !document.querySelector('[data-consumption-rate]')");
+  await evaluate("document.querySelector('[data-close-entry]').click(); true");
+  await evaluate("(() => { const f=document.querySelector('.personal-entry form');f.elements.final.value='10';f.requestSubmit();return true;})()");
+  await check("confirmed closing economic calculation","document.querySelector('[data-actual-used]')?.dataset.actualUsed==='30' && document.querySelector('[data-actual-cost]')?.dataset.actualCost==='2000' && document.querySelector('[data-personal-active]')?.dataset.personalActive==='0'");
+  await evaluate("document.querySelector('#personal-clear').click(); true");
+  await check("personal deletion requires confirmation","!!document.querySelector('#personal-confirm-clear') && !!document.querySelector('[data-personal-entry]')");
+  await evaluate("document.querySelector('#personal-confirm-clear').click(); true");
+  await check("personal data deleted offline","localStorage.getItem('bliic:personal-ledger:v1')===null && !document.querySelector('[data-personal-entry]')");
   shellOffline=false;
   await send("Page.navigate",{url:origin+"/?smoke=online#katalog"});
   await check("catalogue recovers after expired offline snapshot","location.search==='?smoke=online' && document.querySelector('.count')?.textContent.includes('24 paket') && !!document.querySelector('a[data-buy-link]')");
   // 320px mobile layout: no page-wide horizontal overflow; inner comparison scrolling is permitted.
   await send("Emulation.setDeviceMetricsOverride",{width:320,height:800,deviceScaleFactor:1,mobile:true});
-  for(const tab of ["katalog","rekomendasi","bantu","operator"]){
+  for(const tab of ["katalog","rekomendasi","bantu","operator","saya"]){
     await evaluate("document.querySelector('#tab-"+tab+"').click(); true");
     await check("320px layout "+tab,"document.querySelector('#tab-"+tab+"')?.getAttribute('aria-selected')==='true' && window.innerWidth===320 && document.documentElement.scrollWidth<=321");
   }

@@ -367,3 +367,19 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
   .tabs button { padding-inline:4px; }
   .form { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Personal records: explicit user input, local-only, no catalogue dependency. */
+.personal-dashboard { display:grid; gap:10px; }
+.personal-dashboard .h2,.personal-dashboard p { margin-block:4px; }
+.personal-month { display:grid; gap:4px; max-width:240px; color:var(--muted); font-size:13px; }
+.personal-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; }
+.personal-metrics>div { display:grid; gap:4px; background:var(--surface); border:1px solid var(--line); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.personal-metrics small,.personal-metrics span { color:var(--muted); font-size:12px; }
+.personal-metrics strong { font-size:19px; font-variant-numeric:tabular-nums; }
+.personal-entries { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); }
+.personal-entry { background:var(--surface); }
+.personal-entry summary { cursor:pointer; color:var(--brand); font-size:13px; }
+.personal-entry .form { margin-top:8px; }
+.personal-readings { max-height:180px; overflow:auto; font-size:13px; }
+.personal-form button { align-self:end; }
+@media(max-width:440px){.tabs button { flex:0 0 auto; padding-inline:8px; }}

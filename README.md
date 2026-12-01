@@ -69,3 +69,5 @@ Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, da
 Offline or data older than five minutes disables checkout until appropriate refresh; valid cached data remain available for analysis. Malformed cache snapshots are rejected entirely. Profile/watchlist can be deleted even when the catalogue is unavailable. Web shell installation uses per-asset integrity checks; production rollout requires upgrade/rollback validation.
 
 A pending shell update displays a notice and waits for existing tabs to close. Emergency pre-worker rollback uses the scoped retirement template described in the release runbook; it is not part of a normal build. Preview APK is debug-only.
+
+Phase II (isolated development): Internet Saya provides local manual purchase/active package records, monthly expenses, dated remaining quota, bounded forecast, and confirmed closing economics. It works without usable catalogue, does not read device data, and never infers successful Babelii purchase. No server sync. First inactive date is exclusive; manual remaining readings do not prove unrestricted quota.
