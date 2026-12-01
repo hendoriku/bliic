@@ -4,6 +4,7 @@ import { rupiahPrecise, rupiah } from "../format.ts";
 import { badgesFor } from "../presentation/badges.ts";
 import { BadgeChip } from "./BadgeChip.tsx";
 import { BuyButton } from "./BuyButton.tsx";
+import { PackageActions } from "../shortlist/PackageActions.tsx";
 import { TypeChip } from "./TypeChip.tsx";
 import { DETAILS, pricePerGb, type DetailKey } from "../presentation/details.ts";
 import type { Entry } from "../view.ts";
@@ -43,6 +44,7 @@ export const PackageRow = memo(function PackageRow({ entry }: { entry: Entry }) 
         <strong>{rupiah(item.price)}</strong>
         {perGb !== null && <small className="rate">≈ {rupiahPrecise(perGb)}/GB</small>}
         <BuyButton item={item} />
+        <PackageActions item={item}/>
       </div>
     </div>
   );

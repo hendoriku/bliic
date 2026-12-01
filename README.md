@@ -45,10 +45,27 @@ Untuk Google Play diperlukan build release yang ditandatangani (AAB); itu belum 
 
 ## Engineering safety
 
-PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA mempunyai manifest dan pintasan, tetapi belum mempunyai service worker untuk cold-start offline.
+PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA memiliki manifest, pintasan, dan app-shell service worker pada build web produksi. Setelah instalasi cache shell dan katalog berhasil, aplikasi dapat dibuka kembali tanpa jaringan selama katalog belum melewati batas usia. Native APK tidak mendaftarkan worker. Worker tidak menyimpan API atau checkout; versi baru menunggu tab lama ditutup.
 
 Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu deployment. Lihat [engineering backlog](docs/engineering/pre-feature-hardening.md).
 
 Browser smoke (set `CHROME_BIN` if Chrome is not on PATH): `npm run build && npm run test:browser`. Uses an isolated synthetic catalogue and does not contact the production API.
 
 For controlled release acceptance, see [release runbook](docs/engineering/release-runbook.md). `npm run acceptance:api` performs at most two read-only GET requests, without writing fixtures or placing orders.
+
+## Product development
+See [product roadmap](docs/product/roadmap.md). In Rekomendasi, the optional cost simulator estimates whole repeat-purchase cost from daily GB and a 7/30/90-day horizon using the existing catalogue; operator restrictions and actual prices can differ.
+
+In Katalog, **Bandingkan & pantau paket** compares up to three packages and saves up to twenty local watchlist entries. Observations use existing complete catalogue snapshots; no background notifications or extra network requests.
+
+Recommendation ranking offers four explicit economic objectives, a reconciled explanation of excluded packages, and user-selected baseline comparison. Nominal catalogue quota is not verified unrestricted quota; see [P5 contract proposal](docs/product/quota-contract-proposal.md).
+
+The optional quota sensitivity tool compares nominal cost with an explicitly selected hypothetical usable-quota percentage. It is not actual quota evidence, does not alter rankings, and needs no new API requests. Draft observation parsing remains disconnected from live data until producer contract review.
+
+Package comparison is shared across tabs in the current session, with direct Bandingkan/Pantau controls on visible packages. Cost planner can transfer a package and usage period to quota sensitivity; the usable share remains an explicit assumption.
+
+Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, dan mengisi simulator biaya melalui tindakan eksplisit. Dashboard menggunakan asumsi nominal dan tidak membaca penggunaan data perangkat. Build memverifikasi shell dan batas gzip total JS/CSS.
+
+Offline or data older than five minutes disables checkout until appropriate refresh; valid cached data remain available for analysis. Malformed cache snapshots are rejected entirely. Profile/watchlist can be deleted even when the catalogue is unavailable. Web shell installation uses per-asset integrity checks; production rollout requires upgrade/rollback validation.
+
+A pending shell update displays a notice and waits for existing tabs to close. Emergency pre-worker rollback uses the scoped retirement template described in the release runbook; it is not part of a normal build. Preview APK is debug-only.

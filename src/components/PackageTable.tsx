@@ -5,6 +5,7 @@ import { rupiah } from "../format.ts";
 import { badgesFor } from "../presentation/badges.ts";
 import { BadgeChip } from "./BadgeChip.tsx";
 import { BuyButton } from "./BuyButton.tsx";
+import { PackageActions } from "../shortlist/PackageActions.tsx";
 import { TypeChip } from "./TypeChip.tsx";
 import { DETAILS } from "../presentation/details.ts";
 import { cleanTitle } from "../presentation/title.ts";
@@ -73,7 +74,7 @@ function PackageTableCells({ entry: { item: i, highlight, note, showType } }: { 
       <td className="r c-masa" data-label="Masa aktif">{DETAILS.masa.value(i)}</td>
       <td className="r c-rate" data-label="Per GB/hari">{DETAILS.perGbHari.value(i) ?? "—"}</td>
       <td className="r c-price"><strong>{rupiah(i.price)}</strong></td>
-      <td className="r c-buy"><BuyButton item={i} small /></td>
+      <td className="r c-buy"><BuyButton item={i} small /><PackageActions item={i}/></td>
     </>
   );
 }

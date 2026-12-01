@@ -6,6 +6,7 @@ import { rupiah, rupiahPrecise } from "../format.ts";
 import { badgesFor } from "../presentation/badges.ts";
 import { BadgeChip } from "./BadgeChip.tsx";
 import { BuyButton } from "./BuyButton.tsx";
+import { PackageActions } from "../shortlist/PackageActions.tsx";
 import { TypeChip } from "./TypeChip.tsx";
 import { DETAILS, pricePerGb, type DetailKey } from "../presentation/details.ts";
 import { cleanTitle } from "../presentation/title.ts";
@@ -61,6 +62,7 @@ export const PackageCard = memo(function PackageCard({ item, rows = DEFAULT_ROWS
         </div>
         <BuyButton item={item} />
       </div>
+      <PackageActions item={item}/>
     </article>
   );
 });

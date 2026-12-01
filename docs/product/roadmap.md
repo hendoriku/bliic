@@ -1,0 +1,61 @@
+# Bli.ic product roadmap
+
+Positioning: Internet Decision Intelligence — compare, plan and understand the economic value of internet packages. Web and Capacitor share one UI and domain engine. Avoid extra dependencies, account requirements and unnecessary network requests.
+
+## P1 — Internet cost planner (initial implementation)
+- Within Rekomendasi, expandable and not a new tab. 7/30/90-day horizon, daily GB, optional total budget and operator.
+- Rank available fixed-price packages with structured positive quota and validity >=1 day by whole repeat-purchase cost, then fewer purchases, unused GB and stable product code.
+- Constant usage, no rollover, same package repeated on expiry or exhaustion; this is a scenario estimate, not a guarantee of repeat-purchase eligibility, unrestricted quota, FUP or future price. Unknown/unlimited pure quota excluded.
+- Reuse the existing catalogue and validated checkout; no backend writes/new API calls, no personal data. Unit and browser regression tests, CI evidence required.
+- Preserve RC2 hardening baseline and release authorization separately.
+
+## P2/P3 — Package comparison and local watchlist (implemented, CI pending)
+- Catalogue expandable tools; bounded search (8), compare up to 3 packages using structured price/quota/validity and computed unit economics. Unknown metrics stay unknown, missing items do not become out-of-stock.
+- Explicit user save/remove, up to 20 records; local storage only, no account or personal identifier, no server writes, retained until removed. Baseline and latest observed snapshot; no fabricated history, no background notification. Storage failure falls back to current session.
+- Update watchlist from newer complete validated snapshots already received by App, even outside Catalogue; ignore older cached snapshots. Existing checkout safety reused.
+- P1 run 46742832794: 125 unit tests, production build and two planner browser checks passed; browser script failed on duplicate top-level CDP const declaration. Scope input events to fix; batch P2/P3 with P1 fix.
+
+## P4 — Recommendation intelligence (verified)
+- Commit 5371dca, CI 46745315502: 138 unit tests, 35 browser checks, web and Android builds, security threshold passed; main JS 106.25 kB gzip.
+- P1–P3 verified at 5b9ae6e, CI 46743653274: 131 unit tests, 31 browser checks, web/Android builds and high/critical audit passed; 104.48 kB gzip main JS.
+- Explicit ranking objective: purchase price, price/GB, price/day or price/GB/day. Compute from structured fields rather than rounded producer rates; deterministic ties.
+- Reconciled, exclusive first-failure exclusions; no automatic relaxation. User-selected baseline from displayed results and eligible lowest-price candidate; separate purchase-price, quota, validity and metric differences. Never imply guaranteed cash savings.
+- P5 contract audit completed, see [proposal](quota-contract-proposal.md). Nominal, observed and unrestricted volume are different concepts; producer review required. No backend changes.
+
+## P5 — Quota sensitivity and evidence foundation (client implementation, CI pending)
+- Optional scenario in Rekomendasi: select a matching package, explicitly select hypothetical usable share (25/50/75/100%), daily usage and 7/30/90-day horizon. Compare repeat-purchase cost against 100% nominal assumption. No implicit scenario, no mutation of catalogue/rankings, no new storage/network or checkout change.
+- Draft observation validator is test-only and not imported into live catalogue normalization. Strict numeric/source/UTC timestamps, 30-day freshness (proposed from producer's existing correction policy), absent/invalid/future/stale distinguished. Observation never implies unrestricted quota. Unknown proposed fields cannot change production recommendations.
+- Rechecked Laravel main c3637a91026d9832bf4a1d8b3ffa1e737d56a2ed: CardPresenter/OpenAPI/DynamicCatalogueService still expose nominal volume and validity, not observation or restrictions. Await reviewed producer contract before integration.
+- 9 unit tests and 4 browser checks added. No backend writes, production calls or deployment.
+
+## Proposed next features (not yet implemented)
+- Reviewed P5 producer integration: structured observation, verified quota breakdown/FUP/hotspot and renewal semantics. Only activate ranking once evidence is authoritative.
+- P6 multi-package planning: first define allowed renewal/stacking/operator constraints; no claim of optimal actual purchase without producer evidence.
+
+## Quality gate
+Maintain fast startup and virtualized catalogue, no new API requests for local tools, accessible keyboard/mobile layout, reusable pure domain functions. Batch code changes before CI; no production deployment without explicit approval. 
+
+## Product Experience — integrated preview (CI pending)
+- P5 client tools verified at ec0728d, CI 46746133516: 147 unit tests, 39 browser checks, 107.20 kB main JS gzip. P5 producer integration still gated by approved schema.
+- Shared session comparison and existing local watchlist from visible catalogue/recommendation/wizard cards, list and table; compare selection survives tab navigation. Direct navigation opens the tools panel. Planner passes package, consumption and horizon to sensitivity tool but never assumes usable share.
+- Virtualizer remeasures document offset after expandable panels resize; browser checks cover cross-tab selection and handoff. No new dependency or request.
+- Preview artifact label is separate from live release acceptance; no live API traffic in preview CI. Debug artifact only, not production release. CI diff classification fails closed if git diff fails.
+
+## Personal profile, dashboard and offline shell (CI pending)
+- Integrated preview 88a9d29, CI 46746990526 SUCCESS, 147 unit tests, 46 browser checks, main JS 107.82 kB gzip. Preview artifact 15540776130 verified ZIP/inner APK integrity; SHA-256 ZIP fd2418c9eb33e897203050563cbc0a7ad02d840fe8daf03046158b7e237f1b87. No live API call. Label removed.
+- Explicit local usage profile (daily GB, period, budget, operator); save/delete, session fallback, no device telemetry; dashboard compares projected minimum and budget shortfall without relaxing operator. Apply profile to planner explicitly.
+- Generate content-addressed app-shell service worker; exact same-origin allowlist, no API/checkout caching, no native registration, no skipWaiting. Old clients close before activation; offline catalogue remains governed by IndexedDB 3-day max age. No first-ever offline guarantee.
+- Verify generated shell and total compressed JS/CSS budgets (135 KiB/8 KiB). Chosen headroom from current baseline. 7 unit and 9 browser checks, including server-unreachable reload. Device/manual service-worker upgrade testing remains open. P5 producer integration and P6 remain gated.
+
+## Product maturity batch (CI pending)
+- 9092b8b / run 46748137373: 154 unit tests, TypeScript, build, 11 shell assets and gzip budgets passed. Chrome startup timeout before any browser checks; Android skipped. No functional browser pass claimed.
+- Raise bounded Chrome startup timeout to 30s and capture bounded stderr on failure. Verify fresh document after reload.
+- Offline/stale checkout blocked while valid cached data remain analyzable; 5-minute freshness threshold is an explicit conservative consumer policy, not a price guarantee. Refresh/reconnect restores only eligible links.
+- Reject entire malformed or duplicate cached snapshot; no silent partial data. No cache schema migration needed. Local profile/watchlist deletion available even when catalogue is missing.
+- Build hashes each shell asset and worker installation uses request integrity; avoid mixed deploy versions. Cache access failure falls back to network. Add offline/expired cache and reconnect browser checks. 3 unit + 6 browser checks. No new dependency/API request.
+
+## Release candidate consolidation (CI pending)
+- 4a93287 verified by 46748809714: 157 unit, 61 browser checks, web/Android compilation and security gate passed. Total gzip JS 109328 bytes, CSS 4865 bytes. Offline cold reload, stale/expired checkout and local deletion verified.
+- Add waiting-version notice (no forced refresh), 320px layout checks across four tabs, narrow-screen action row, bounded service-worker upgrade with intentionally mismatched integrity and valid replacement; prior shell remains available until clients close.
+- Add emergency retirement worker as source only (not automatically built/deployed); isolated browser rollback fixture checks unregister, scoped cache deletion, preservation of actual profile/watchlist/catalogue and unrelated cache.
+- Request short-lived debug preview artifact in this same CI, not a separate workflow. No live API call, backend changes or deployment. Device/manual accessibility and real production-like upgrade remain open.

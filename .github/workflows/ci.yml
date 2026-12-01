@@ -27,16 +27,19 @@ jobs:
           web=false
           android=false
           audit=false
-          if [[ "${{ github.event.action }}" == ready_for_review || "${{ contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}" == true ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+          if [[ "${{ github.event.action }}" == ready_for_review || "${{ contains(github.event.pull_request.labels.*.name, 'release-acceptance') || contains(github.event.pull_request.labels.*.name, 'product-preview') }}" == true ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
             web=true; android=true; audit=true
           else
+            paths="$(mktemp)"
+            trap 'rm -f "$paths"' EXIT
+            git diff --name-only --no-renames -z HEAD^1 HEAD > "$paths"
             while IFS= read -r -d '' path; do
               case "$path" in
                 docs/*|*.md|LICENSE|LICENSE.txt) ;;
                 *)
                   web=true
                   case "$path" in
-                    src/*|public/*|android/*|capacitor.config.ts|index.html|package.json|package-lock.json|vite.config.ts|tsconfig.json|scripts/*|.github/workflows/*)
+                    src/*|public/*|android/*|capacitor.config.ts|index.html|package.json|package-lock.json|vite.config.ts|tsconfig.json|scripts/*|.npmrc|.github/workflows/*)
                       android=true ;;
                   esac
                   case "$path" in
@@ -44,7 +47,7 @@ jobs:
                   esac
                   ;;
               esac
-            done < <(git diff --name-only --no-renames -z HEAD^1 HEAD)
+            done < "$paths"
           fi
           printf 'web=%s\nandroid=%s\naudit=%s\n' "$web" "$android" "$audit" >> "$GITHUB_OUTPUT"
           printf 'Scope: web=%s android=%s audit=%s\n' "$web" "$android" "$audit"
@@ -64,7 +67,7 @@ jobs:
         if: steps.scope.outputs.web == 'true'
       - name: Browser integration smoke (isolated fixture)
         if: steps.scope.outputs.web == 'true'
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: npm run test:browser
       - name: Sync web assets to Android
         if: steps.scope.outputs.android == 'true'
@@ -102,7 +105,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Upload short-lived acceptance APKs
-        if: ${{ success() && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}
+        if: ${{ success() && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'release-acceptance') || contains(github.event.pull_request.labels.*.name, 'product-preview')) }}
         uses: actions/upload-artifact@v4
         with:
           name: bliic-acceptance-apks-${{ github.sha }}

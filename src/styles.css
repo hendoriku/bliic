@@ -167,7 +167,7 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
   .ptable tbody tr:focus-visible { outline-offset: 0; }
 }
 /* Layar sangat sempit: tombol Beli pindah ke baris sendiri agar tiga kolom detail tidak terdesak. */
-@media (max-width: 360px) {
+@media (max-width: 440px) {
   .ptable tbody tr:not(.spacer) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas: "op op price" "name name name" "kuota masa rate" "buy buy buy";
@@ -287,4 +287,83 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 [role="tabpanel"]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .progress div, .tbtn { transition: none; }
+}
+
+/* Cost planner: compact, opt-in section; use existing light/dark tokens. */
+.cost-planner { margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.cost-planner > summary { cursor: pointer; padding: 14px; font-weight: 650; color: var(--brand); }
+.cost-planner > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 12px; }
+.planner-body { padding: 0 14px 14px; }
+.planner-body .form { padding: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.planner-muted { margin: 8px 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.planner-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.planner-result { min-width: 0; border: 1px solid var(--line); padding: 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.planner-result-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--muted); font-size: 12px; }
+.planner-result h3 { margin: 8px 0; font-size: 15px; }
+.planner-price { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.planner-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+
+/* Comparison/watchlist: bounded results and a locally scrollable table. */
+.tool-search { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+.tool-options { display: grid; gap: 8px; margin: 10px 0; }
+.tool-option { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.tool-option > div:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.tool-option small { display: block; color: var(--muted); }
+.tool-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tool-actions button { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+.tool-actions button[aria-pressed="true"] { background: var(--chip); color: var(--brand); }
+.tool-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.comparison-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.comparison-table th, .comparison-table td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 100px; }
+.comparison-table thead th { min-width: 140px; overflow-wrap: anywhere; background: var(--chip); }
+.comparison-table th[scope="row"] { font-weight: 500; color: var(--muted); }
+
+/* Explainable ranking: use existing tokens, keep the detail panel optional. */
+.recommendation-evidence { margin: 12px 0 16px; }
+.recommendation-exclusions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); gap: 8px; margin: 10px 0; }
+.recommendation-exclusions > div { min-width:0; padding:8px; border:1px solid var(--line); border-radius:8px; }
+.recommendation-exclusions dt { overflow-wrap:anywhere; }
+.evidence-comparison { display:grid; gap:8px; }
+.evidence-comparison h3 { font-size:14px; margin:4px 0; }
+.evidence-comparison label { display:grid; gap:4px; color:var(--muted); font-size:13px; min-width:0; }
+
+/* Shared actions stay within each visible virtual row and use the existing theme. */
+.package-actions { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin-top:4px; }
+.package-actions button { border:1px solid var(--line); border-radius:8px; padding:5px 7px; font-size:12px; }
+.package-actions button[aria-pressed="true"] { background:var(--chip); color:var(--brand); }
+.package-actions button:disabled { opacity:.55; cursor:not-allowed; }
+.package-actions button:focus-visible, .selection-bar button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.selection-bar { margin:0 0 10px; }
+.selection-bar button { border:1px solid var(--line); border-radius:10px; padding:8px 12px; text-align:left; }
+.c-buy .package-actions { justify-content:flex-end; }
+@media(max-width:640px) { .c-buy .package-actions { justify-content:flex-start; } .row-buy { min-width:0; } }
+
+.profile-dashboard .tool-actions { align-self:end; }
+.profile-dashboard .planner-result { margin-top:10px; }
+
+/* Connectivity and local controls: analysis remains available without promising live prices. */
+.catalogue-status { display:flex; gap:8px; align-items:center; color:var(--warn); background:var(--surface); border:1px solid var(--line); padding:9px 12px; border-radius:10px; margin-bottom:10px; font-size:13px; }
+.catalogue-status svg { flex:none; }
+.local-data-controls { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:12px; margin:10px 0; }
+.local-data-controls summary { cursor:pointer; color:var(--brand); font-weight:650; }
+.planner-metrics dd { margin:0; overflow-wrap:anywhere; }
+.planner-metrics dt { color:var(--muted); font-size:12px; }
+.planner-metrics > div { min-width:0; }
+.form label { min-width:0; }
+.form input,.form select { min-width:0; max-width:100%; }
+
+/* Preview consolidation: actions get their own row on narrow screens. */
+.shell-update { border:1px solid var(--line); border-radius:10px; color:var(--brand); background:var(--surface); padding:10px 12px; margin:0 0 12px; font-size:13px; }
+.tabs button { min-height:44px; }
+.package-actions button,.tool-actions button { min-height:36px; margin-left:0; }
+.tool-actions,.package-actions,.row-buy,.card,.row-main,.planner-result { min-width:0; }
+.row-buy { flex-wrap:wrap; }
+.t-name,.card h3,.row-main h3,.code,.planner-result h3 { overflow-wrap:anywhere; }
+@media(max-width:440px){
+  .c-buy { width:100%; display:flex!important; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+  .c-buy .package-actions { margin-top:0; }
+  .bar .seg { max-width:100%; }
+  .tabs button { padding-inline:4px; }
+  .form { grid-template-columns:minmax(0,1fr); }
 }
