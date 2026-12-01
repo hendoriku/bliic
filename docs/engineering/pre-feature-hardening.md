@@ -79,6 +79,14 @@ Scope: no feature expansion, no write to the API producer, no live smoke invocat
 - Browser smoke is pending actual CI. Android instrumentation is compiled, not executed. Manual screen reader, measured interaction latency, real API read-only smoke and release approval remain outstanding.
 - No merge or deployment.
 
+## Release acceptance batch — RC2 candidate
+- RC1 3eeb85e, run 46738906898: 115 unit tests, 11 browser checks, Android compile and security threshold passed.
+- Offline refresh uses valid cache without sending network requests; reconnect revalidates. Relative API paths, credential-bearing URLs and excessive Retry-After handled.
+- Virtual table row counts/indices and sort semantics, keyboard radio navigation in Operator Advisor.
+- Expand isolated browser test with offline/online, blocked browser storage, 1,500 synthetic products, virtualization/search and radio keyboard checks.
+- Explicit release-acceptance label enables short-lived debug/test APK artifacts and at most two read-only public IBP requests. No credentials, order submission or response body saved. Routine PRs remain fixture-only. Remove label after acceptance run before future commits. Local DNS failed before contacting API.
+- Device execution, manual accessibility and branch protection remain open; new CI pending. No merge or deploy.
+
 ## Remaining before feature work
 - Confirm API contract for availability, quota types, price types, FUP, hotspot and purchase URL with Babelii.
 - Verify actual API semantics for remaining recommendation assumptions (including duration source, FUP, hotspot and effective quota).

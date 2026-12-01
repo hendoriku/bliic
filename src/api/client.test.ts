@@ -83,3 +83,20 @@ test("Retry-After panjang tidak dipotong menjadi retry prematur", async () => {
     assert.equal(calls(), 1);
   }
 });
+
+test("Retry-After kosong dan angka sangat besar tidak menghasilkan Infinity", () => {
+  assert.equal(parseRetryAfter("  "), null);
+  assert.equal(parseRetryAfter("1e308"), Number.MAX_SAFE_INTEGER);
+});
+test("URL relatif tanpa slash tetap menuju path API; URL asing atau berisi kredensial ditolak sebelum fetch", async () => {
+  let calls = 0;
+  const client = new ApiClient({ baseUrl: BASE, fetchImpl: async input => {
+    calls++;
+    assert.equal(String(input), BASE + "/x");
+    return json({ ok: true });
+  } });
+  await client.getJson("x");
+  await assert.rejects(client.getJson("https://evil.test/x"), /origin API/);
+  await assert.rejects(client.getJson("https://user@api.test/v1/x"), /origin API/);
+  assert.equal(calls, 1);
+});

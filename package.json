@@ -13,7 +13,8 @@
     "android:open": "npm run android:sync && cap open android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "verify:dist": "node scripts/verify-dist.ts",
-    "test:browser": "node scripts/browser-smoke.ts"
+    "test:browser": "node scripts/browser-smoke.ts",
+    "acceptance:api": "node scripts/acceptance-api.ts"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",

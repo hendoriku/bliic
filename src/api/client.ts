@@ -42,9 +42,9 @@ export interface RawResponse {
 
 /** Retry-After berupa detik atau tanggal HTTP -> milidetik; null bila tidak ada/tidak terbaca. */
 export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | null {
-  if (!value) return null;
+  if (!value?.trim()) return null;
   const secs = Number(value);
-  if (Number.isFinite(secs)) return Math.max(0, secs * 1000);
+  if (Number.isFinite(secs)) return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, secs * 1000));
   const at = Date.parse(value);
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
@@ -75,9 +75,8 @@ export class ApiClient {
 
   /** Path relatif terhadap baseUrl, atau URL absolut yang harus satu origin (mencegah mengikuti tautan ke host lain). */
   private resolve(path: string): URL {
-    if (!/^https?:\/\//i.test(path)) return new URL(this.baseUrl + path);
-    const url = new URL(path);
-    if (url.origin !== new URL(this.baseUrl).origin) throw new ApiError(`URL di luar origin API ditolak: ${path}`);
+    const url = /^https?:\/\//i.test(path) ? new URL(path) : new URL(this.baseUrl + (path.startsWith("/") ? path : "/" + path));
+    if (url.origin !== new URL(this.baseUrl).origin || url.username || url.password) throw new ApiError(`URL di luar origin API ditolak: ${path}`);
     return url;
   }
 

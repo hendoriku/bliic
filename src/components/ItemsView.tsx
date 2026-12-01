@@ -130,7 +130,7 @@ export function ItemsView({ entries, view, sort, onSort }: Props) {
     const padBottom = rows.length ? virt.getTotalSize() - offset(rows[rows.length - 1].end) : 0;
     return (
       <div className="table-wrap">
-        <table className="ptable" {...common}>
+        <table className="ptable" aria-rowcount={n + 1} {...common}>
           <PackageTableHead sort={sort} onSort={onSort} />
           <tbody ref={setBox} onKeyDown={onKeyDown} onFocus={e => {
             const el = (e.target as HTMLElement).closest<HTMLElement>("[data-item]");

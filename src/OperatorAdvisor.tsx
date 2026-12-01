@@ -57,9 +57,23 @@ function Choice<T extends string>({ legend, value, onChange, options }: { legend
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
-      <div className="chips2" role="radiogroup" aria-label={legend}>
-        {options.map((o) => (
-          <button key={o.value} role="radio" aria-checked={value === o.value} className={`chip2${o.value === "tidak_yakin" ? " soft" : ""}`} onClick={() => onChange(o.value)}>
+      <div className="chips2" role="radiogroup" aria-label={legend} onKeyDown={e => {
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+        const current = Math.max(0, buttons.indexOf(e.target as HTMLButtonElement));
+        let next: number;
+        switch (e.key) {
+          case "ArrowLeft": case "ArrowUp": next = (current + options.length - 1) % options.length; break;
+          case "ArrowRight": case "ArrowDown": next = (current + 1) % options.length; break;
+          case "Home": next = 0; break;
+          case "End": next = options.length - 1; break;
+          default: return;
+        }
+        e.preventDefault();
+        onChange(options[next].value);
+        buttons[next]?.focus();
+      }}>
+        {options.map((o, index) => (
+          <button type="button" key={o.value} role="radio" tabIndex={value === o.value || (value === null && index === 0) ? 0 : -1} aria-checked={value === o.value} className={`chip2${o.value === "tidak_yakin" ? " soft" : ""}`} onClick={() => onChange(o.value)}>
             <span>{o.label}</span>
             {o.hint && <small>{o.hint}</small>}
           </button>

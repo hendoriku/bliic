@@ -105,6 +105,13 @@ export function App() {
     const remembered = memoryCache.current;
     const cached = remembered && isUsableAge(remembered.at) ? remembered : await readCache();
     memoryCache.current = cached;
+    if (navigator.onLine === false) {
+      setNow(Date.now());
+      setLoad(cached
+        ? { kind: "ok", items: cached.items, at: cached.at, refreshing: false, notice: "Tidak ada koneksi internet. Menampilkan data tersimpan." }
+        : { kind: "error", message: "Tidak ada koneksi internet" });
+      return;
+    }
     if (!silent) {
       if (cached) {
         const fresh = isFresh(cached) && !force;
@@ -127,7 +134,7 @@ export function App() {
         memoryCache.current = { ...cached, at: now };
         void writeCache(memoryCache.current);
         // Data identik: pertahankan referensi `items` agar daftar tidak dirender ulang.
-        setLoad((cur) => (cur.kind === "ok" ? { ...cur, at: now, refreshing: false, notice: undefined } : cur));
+        setLoad({ kind: "ok", items: cached.items, at: now, refreshing: false });
       } else if (res.status === "ok") {
         const shown = loadRef.current;
         if (shown.kind === "ok") {

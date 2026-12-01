@@ -27,7 +27,7 @@ jobs:
           web=false
           android=false
           audit=false
-          if [[ "${{ github.event.action }}" == ready_for_review ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+          if [[ "${{ github.event.action }}" == ready_for_review || "${{ contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}" == true ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
             web=true; android=true; audit=true
           else
             while IFS= read -r -d '' path; do
@@ -100,3 +100,18 @@ jobs:
         id: audit
         if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && steps.scope.outputs.audit == 'true' }}
         run: npm audit --audit-level=high
+
+      - name: Upload short-lived acceptance APKs
+        if: ${{ success() && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bliic-acceptance-apks-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Explicit read-only live IBP acceptance
+        if: ${{ success() && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}
+        timeout-minutes: 1
+        run: npm run acceptance:api

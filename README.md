@@ -50,3 +50,5 @@ PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan in
 Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu deployment. Lihat [engineering backlog](docs/engineering/pre-feature-hardening.md).
 
 Browser smoke (set `CHROME_BIN` if Chrome is not on PATH): `npm run build && npm run test:browser`. Uses an isolated synthetic catalogue and does not contact the production API.
+
+For controlled release acceptance, see [release runbook](docs/engineering/release-runbook.md). `npm run acceptance:api` performs at most two read-only GET requests, without writing fixtures or placing orders.

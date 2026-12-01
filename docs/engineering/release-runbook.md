@@ -1,0 +1,20 @@
+# Bli.ic release acceptance and rollback
+Conditional release candidate. No merge or deployment without owner authorization.
+
+## Acceptance
+- RC1: 3eeb85ede22889c41c87483f38d35163475a6937, Actions 46738906898, automated checks passed. RC2 requires exact-SHA evidence.
+- Local: npm ci, npm test, npm run build, npm run verify:dist, npm run test:browser.
+- Explicit live acceptance: npm run acceptance:api. At most two GETs; no schedule or aggressive retries. Conditional 200 does not prove 304.
+- Label PR release-acceptance only for controlled same-repo verification; remove afterward. Debug/test APK artifacts expire after three days. Not Play Store release artifacts.
+- Use isolated emulator/device; install both APKs, run adb shell am instrument -w net.diofis.bliic.test/androidx.test.runner.AndroidJUnitRunner. Record actual output, device and OS. Check launch, rotation/back, offline/reconnect, validated checkout without submitting a transaction.
+- Manual browser: keyboard focus, 200% text zoom, screen-reader announcements, 320/390 px viewport, all tabs. Automated Chrome is not manual assistive technology verification.
+- Remaining findings: moderate dev tooling vulnerabilities, generated Cordova library test conflict, real low-end performance and FUP/hotspot semantics. Issue #2 tracks acceptance.
+
+## Release and rollback
+Production branch: claude/wonderful-ptolemy-e4t37p. Unprotected at RC1; base 6e1513ef22486ec8f2f46be352e7d2d88ad319dc. Push/merge may deploy Pages. Do not change default branch during release.
+1. Verify exact PR head, base SHA, mergeability, successful checks, and outstanding risk acceptance.
+2. Owner configures applicable protection/ruleset requiring PR/CI and prohibiting force pushes/deletion; verify effective protection.
+3. Obtain explicit merge/deployment approval; record prior production SHA and Pages run.
+4. After approved merge, verify deployment and public site read-only.
+5. On regression, stop release activity and obtain approval for a revert through a separate PR. Never force-push/reset production. Verify rollback CI and Pages deployment.
+6. Coordinate API rollback separately with the producer; no incidental backend changes.

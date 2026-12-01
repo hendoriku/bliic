@@ -98,8 +98,12 @@ try {
   }));
   // This executes before React on every navigation, so all API traffic is local.
   await send("Page.addScriptToEvaluateOnNewDocument", { source: 
-    "(() => { const data = " + JSON.stringify(fixture) + "; " +
+    "(() => { const sample = " + JSON.stringify(fixture) + "; " +
+    "const blocked = new URLSearchParams(location.search).get('smoke') === 'blocked'; " +
+    "const data = blocked ? Array.from({length:1500},(_,i)=>({...sample[i%sample.length],code:'LARGE'+i,name:'Large package '+i,buy_url:'https://babelii.diofis.net/guest/order?product_code=LARGE'+i})) : sample; " +
+    "if(blocked) for(const key of ['indexedDB','localStorage']) Object.defineProperty(window,key,{get(){throw new DOMException('Blocked','SecurityError')}}); " +
     "const nativeFetch = window.fetch.bind(window); const mock = window.__bliicSmoke = { calls: 0, mode: 'ok', conditional: 0 }; " +
+    "Object.defineProperty(navigator,'onLine',{get:()=>mock.mode!=='offline'}); " +
     "window.fetch = async (input, init) => { const url = new URL(String(input), location.href); " +
     "if (url.origin === location.origin) return nativeFetch(input, init); " +
     "if (!url.pathname.endsWith('/catalogue/ibp')) throw new Error('External fetch blocked'); " +
@@ -128,6 +132,20 @@ try {
   await check("mobile viewport", "window.innerWidth === 390 && !!document.querySelector('#active-panel')");
   await send("Page.reload");
   await check("warm cache survives page reload", "document.querySelector('.count')?.textContent.includes('24 paket') && window.__bliicSmoke.calls === 0");
+  await evaluate("window.__bliicSmoke.mode='offline'; document.querySelector('.updated button').click(); true");
+  await check("offline refresh does not send a request", "window.__bliicSmoke.calls === 0 && document.querySelector('.updated .warn')?.textContent.includes('Tidak ada koneksi')");
+  await evaluate("window.__bliicSmoke.mode='ok'; window.dispatchEvent(new Event('online')); true");
+  await check("online recovery revalidates cache", "window.__bliicSmoke.calls === 1 && window.__bliicSmoke.conditional === 1 && !document.querySelector('.updated .warn')");
+  await send("Page.navigate", { url: origin + "/?smoke=blocked#katalog" });
+  await check("storage blocked and 1500 catalogue entries", "document.querySelector('.count')?.textContent.includes('1500 paket') && window.__bliicSmoke.calls === 1");
+  await check("large catalogue is virtualized", "document.querySelectorAll('[data-item]').length > 0 && document.querySelectorAll('[data-item]').length < 100");
+  await check("accessible virtual table total", "document.querySelector('.ptable')?.getAttribute('aria-rowcount') === '1501'");
+  await evaluate("const q=document.querySelector('input[type=search]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(q,'LARGE1499'); q.dispatchEvent(new Event('input',{bubbles:true})); true");
+  await check("search large catalogue", "document.querySelector('.count')?.textContent.trim() === '1 paket' && !!document.querySelector('a[data-buy-link][href$=LARGE1499]')");
+  await evaluate("document.querySelector('#tab-operator').click(); true");
+  await check("operator accessible choice", "!!document.querySelector('[role=radiogroup] [role=radio][tabindex=\"0\"]')");
+  await evaluate("const b=document.querySelector('[role=radiogroup] [role=radio][tabindex=\"0\"]'); b.focus(); b.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
+  await check("operator radio keyboard selection", "document.activeElement?.getAttribute('role') === 'radio' && document.activeElement?.getAttribute('aria-checked') === 'true'");
   assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
   console.log("Browser smoke PASS (isolated fixture; no production traffic)");
 } finally {
