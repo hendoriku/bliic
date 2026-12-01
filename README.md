@@ -45,7 +45,7 @@ Untuk Google Play diperlukan build release yang ditandatangani (AAB); itu belum 
 
 ## Engineering safety
 
-PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA mempunyai manifest dan pintasan, tetapi belum mempunyai service worker untuk cold-start offline.
+PR menjalankan unit test, web build, verifikasi aset, kompilasi debug APK dan instrumentation APK, serta npm audit. Kompilasi APK bukan bukti tes berjalan di perangkat. Smoke API produksi hanya dijalankan secara eksplisit; tidak dijalankan oleh CI PR. PWA memiliki manifest, pintasan, dan app-shell service worker pada build web produksi. Setelah instalasi cache shell dan katalog berhasil, aplikasi dapat dibuka kembali tanpa jaringan selama katalog belum melewati batas usia. Native APK tidak mendaftarkan worker. Worker tidak menyimpan API atau checkout; versi baru menunggu tab lama ditutup.
 
 Branch produksi saat ini `claude/wonderful-ptolemy-e4t37p`; merge ke sana memicu deployment. Lihat [engineering backlog](docs/engineering/pre-feature-hardening.md).
 
@@ -63,3 +63,5 @@ Recommendation ranking offers four explicit economic objectives, a reconciled ex
 The optional quota sensitivity tool compares nominal cost with an explicitly selected hypothetical usable-quota percentage. It is not actual quota evidence, does not alter rankings, and needs no new API requests. Draft observation parsing remains disconnected from live data until producer contract review.
 
 Package comparison is shared across tabs in the current session, with direct Bandingkan/Pantau controls on visible packages. Cost planner can transfer a package and usage period to quota sensitivity; the usable share remains an explicit assumption.
+
+Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, dan mengisi simulator biaya melalui tindakan eksplisit. Dashboard menggunakan asumsi nominal dan tidak membaca penggunaan data perangkat. Build memverifikasi shell dan batas gzip total JS/CSS.

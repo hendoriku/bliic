@@ -40,3 +40,9 @@ Maintain fast startup and virtualized catalogue, no new API requests for local t
 - Shared session comparison and existing local watchlist from visible catalogue/recommendation/wizard cards, list and table; compare selection survives tab navigation. Direct navigation opens the tools panel. Planner passes package, consumption and horizon to sensitivity tool but never assumes usable share.
 - Virtualizer remeasures document offset after expandable panels resize; browser checks cover cross-tab selection and handoff. No new dependency or request.
 - Preview artifact label is separate from live release acceptance; no live API traffic in preview CI. Debug artifact only, not production release. CI diff classification fails closed if git diff fails.
+
+## Personal profile, dashboard and offline shell (CI pending)
+- Integrated preview 88a9d29, CI 46746990526 SUCCESS, 147 unit tests, 46 browser checks, main JS 107.82 kB gzip. Preview artifact 15540776130 verified ZIP/inner APK integrity; SHA-256 ZIP fd2418c9eb33e897203050563cbc0a7ad02d840fe8daf03046158b7e237f1b87. No live API call. Label removed.
+- Explicit local usage profile (daily GB, period, budget, operator); save/delete, session fallback, no device telemetry; dashboard compares projected minimum and budget shortfall without relaxing operator. Apply profile to planner explicitly.
+- Generate content-addressed app-shell service worker; exact same-origin allowlist, no API/checkout caching, no native registration, no skipWaiting. Old clients close before activation; offline catalogue remains governed by IndexedDB 3-day max age. No first-ever offline guarantee.
+- Verify generated shell and total compressed JS/CSS budgets (135 KiB/8 KiB). Chosen headroom from current baseline. 7 unit and 9 browser checks, including server-unreachable reload. Device/manual service-worker upgrade testing remains open. P5 producer integration and P6 remain gated.

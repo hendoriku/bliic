@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { UsageProfile } from "../profile/model.ts";
 import type { IbpItem } from "../api/ibp.ts";
 import { BuyButton } from "../components/BuyButton.tsx";
 import { PackageActions } from "../shortlist/PackageActions.tsx";
@@ -6,22 +7,24 @@ import { gb, rupiah } from "../format.ts";
 import { cleanTitle } from "../presentation/title.ts";
 import { planCosts, validPlanInput, type PlanInput } from "./engine.ts";
 
-export function CostPlanner({ items, onScenario }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void }) {
+type PlannerSeed={profile:UsageProfile;revision:number};
+export function CostPlanner({ items, onScenario,seed }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void;seed:PlannerSeed|null }) {
   const [open, setOpen] = useState(false);
+  useEffect(()=>{if(seed)setOpen(true)},[seed]);
   return (
-    <details className="cost-planner" onToggle={e => setOpen(e.currentTarget.open)}>
+    <details className="cost-planner internet-cost-planner" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary>Simulasi biaya internet</summary>
-      {open && <PlannerForm items={items} onScenario={onScenario} />}
+      {open && <PlannerForm key={seed?.revision??0} items={items} onScenario={onScenario} seed={seed?.profile}/>}
     </details>
   );
 }
 
-function PlannerForm({ items,onScenario }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void }) {
-  const [daily, setDaily] = useState("1");
-  const [horizon, setHorizon] = useState("30");
-  const [budget, setBudget] = useState("");
-  const [operator, setOperator] = useState("");
-  const ops = useMemo(() => [...new Set(items.filter(i => i.available).map(i => i.operator))].sort(), [items]);
+function PlannerForm({ items,onScenario,seed }: { items: IbpItem[]; onScenario:(code:string,daily:string,horizon:string)=>void;seed?:UsageProfile }) {
+  const [daily, setDaily] = useState(String(seed?.dailyGb??1));
+  const [horizon, setHorizon] = useState(String(seed?.horizonDays??30));
+  const [budget, setBudget] = useState(seed?.budget==null?"":String(seed.budget));
+  const [operator, setOperator] = useState(seed?.operator??"");
+  const ops = useMemo(() => [...new Set([...items.filter(i => i.available).map(i => i.operator),...(operator?[operator]:[])])].sort(), [items,operator]);
   const input: PlanInput = { dailyGb: Number(daily), horizonDays: Number(horizon),
     budget: budget.trim() === "" ? undefined : Number(budget), operator: operator || undefined };
   const valid = validPlanInput(input);

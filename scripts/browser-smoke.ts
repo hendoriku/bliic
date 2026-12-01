@@ -11,7 +11,9 @@ import { setTimeout as delay } from "node:timers/promises";
 const dist = resolve("dist");
 const profile = await mkdtemp(resolve(tmpdir(), "bliic-chrome-"));
 const mime: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
+let shellOffline=false;
 const server = createServer(async (req, res) => {
+  if(shellOffline){req.socket.destroy();return;}
   try {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const file = resolve(dist, "." + decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
@@ -102,7 +104,7 @@ try {
     "const blocked = new URLSearchParams(location.search).get('smoke') === 'blocked'; " +
     "const data = blocked ? Array.from({length:1500},(_,i)=>({...sample[i%sample.length],code:'LARGE'+i,name:'Large package '+i,buy_url:'https://babelii.diofis.net/guest/order?product_code=LARGE'+i})) : sample; " +
     "if(blocked) for(const key of ['indexedDB','localStorage']) Object.defineProperty(window,key,{get(){throw new DOMException('Blocked','SecurityError')}}); " +
-    "const nativeFetch = window.fetch.bind(window); const mock = window.__bliicSmoke = { calls: 0, mode: 'ok', conditional: 0 }; " +
+    "const nativeFetch = window.fetch.bind(window); const mock = window.__bliicSmoke = { calls: 0, mode: new URLSearchParams(location.search).get('smoke')==='offline'?'offline':'ok', conditional: 0 }; " +
     "Object.defineProperty(navigator,'onLine',{get:()=>mock.mode!=='offline'}); " +
     "window.fetch = async (input, init) => { const url = new URL(String(input), location.href); " +
     "if (url.origin === location.origin) return nativeFetch(input, init); " +
@@ -118,7 +120,7 @@ try {
   await check("safe checkout link", "!!document.querySelector('a[data-buy-link][href^=\"https://babelii.diofis.net/guest/order?product_code=SMOKE\"]')");
   await evaluate("document.querySelector('#tab-katalog').focus(); document.querySelector('#tab-katalog').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
   await check("keyboard tab navigation", "document.activeElement?.id === 'tab-rekomendasi' && document.querySelector('#active-panel').getAttribute('aria-labelledby') === 'tab-rekomendasi' && !!document.querySelector('.form')");
-  await evaluate("document.querySelector('.cost-planner summary').click(); true");
+  await evaluate("document.querySelector('.internet-cost-planner summary').click(); true");
   await check("cost simulation default results", "document.querySelectorAll('[data-plan-cost]').length === 3 && Number(document.querySelector('[data-plan-cost]').dataset.planCost) === 30000");
   await evaluate("(() => { const e=document.querySelector('#planner-budget'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1'); e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   await check("cost simulation hard total budget", "document.querySelector('.planner-body [role=status]')?.textContent.includes('Tidak ada paket') && document.querySelectorAll('[data-plan-cost]').length === 0");
@@ -204,6 +206,26 @@ try {
   await check("direct watch from catalogue", "JSON.parse(localStorage.getItem('bliic:watchlist:v1')).length===1 && document.querySelector('.ptable [data-direct-watch]').getAttribute('aria-pressed')==='true'");
   await evaluate("document.querySelector('.package-tools summary').click(); true");
   await check("shared watchlist visible", "document.querySelectorAll('[data-watched]').length===1");
+  await evaluate("document.querySelector('#tab-rekomendasi').click(); true");
+  await evaluate("document.querySelector('.profile-dashboard summary').click(); true");
+  await check("profile explicitly opt-in", "!!document.querySelector('#save-profile') && localStorage.getItem('bliic:usage-profile:v1')===null && !document.querySelector('[data-profile-dashboard]')");
+  await evaluate("(() => {const e=document.querySelector('#profile-budget');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'20000');e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
+  await evaluate("document.querySelector('#save-profile').click(); true");
+  await check("profile dashboard cost and budget shortfall", "document.querySelector('[data-profile-demand]')?.dataset.profileDemand==='30' && document.querySelector('[data-profile-gap]')?.dataset.profileGap==='10000' && JSON.parse(localStorage.getItem('bliic:usage-profile:v1')).budget===20000");
+  await evaluate("document.querySelector('#apply-profile').click(); true");
+  await check("profile transfers exact budget and usage", "document.querySelector('#planner-budget')?.value==='20000' && document.querySelector('#planner-daily')?.value==='1' && document.querySelector('#planner-horizon')?.value==='30'");
+  await send("Page.reload");
+  await check("profile reload recommendation", "document.querySelector('.profile-dashboard summary')?.textContent.includes('tersimpan')");
+  await evaluate("document.querySelector('.profile-dashboard summary').click(); true");
+  await check("saved profile dashboard persists", "document.querySelector('[data-profile-gap]')?.dataset.profileGap==='10000'");
+  await evaluate("document.querySelector('#clear-profile').click(); true");
+  await check("profile deletion", "localStorage.getItem('bliic:usage-profile:v1')===null && !document.querySelector('[data-profile-dashboard]')");
+  await check("app shell worker controls page", "!!navigator.serviceWorker.controller");
+  await check("app shell cache contains only local static assets", "(async()=>{const names=(await caches.keys()).filter(n=>n.startsWith('bliic-shell:'));if(names.length!==1)return false;const keys=await (await caches.open(names[0])).keys();return keys.some(k=>k.url.endsWith('/index.html'))&&keys.every(k=>new URL(k.url).origin===location.origin&&!k.url.includes('/catalogue/')&&!k.url.includes('/guest/'));})()");
+  shellOffline=true;
+  await send("Page.navigate", {url:origin+"/?smoke=offline#katalog"});
+  await check("offline cold reload serves app shell and cached catalogue", "location.search==='?smoke=offline' && window.__bliicSmoke?.mode==='offline' && window.__bliicSmoke.calls===0 && document.querySelector('.count')?.textContent.includes('24 paket') && document.querySelector('.updated .warn')?.textContent.includes('Tidak ada koneksi')");
+  shellOffline=false;
   assert.deepEqual(exceptions, [], "Uncaught browser exceptions");
   console.log("Browser smoke PASS (isolated fixture; no production traffic)");
 } finally {

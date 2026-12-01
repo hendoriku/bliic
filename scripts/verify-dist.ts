@@ -1,5 +1,6 @@
 // Verify local production output without contacting the catalogue API.
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { TABS } from "../src/tabs.ts";
@@ -30,3 +31,16 @@ const assets = readdirSync(root, {recursive: true, withFileTypes: true}).filter(
 });
 const total = assets.reduce((n, a) => n + a.bytes, 0);
 console.log(JSON.stringify({ files: assets.length, totalBytes: total, bundles: assets.filter(a => /\.(js|css)$/.test(a.file)) }, null, 2));
+
+const worker=readFileSync(asset("sw.js"),"utf8");
+const shellMatch=/^const SHELL_FILES = (\[[^\n]+\]);/m.exec(worker);
+assert.ok(shellMatch,"Missing generated app shell");
+const shell=JSON.parse(shellMatch[1]) as string[];
+assert.ok(shell.includes("index.html")&&shell.includes("manifest.webmanifest"));
+for(const file of shell){assert.ok(!/^https?:|^\//i.test(file));asset(file);}
+for(const link of links.filter(s=>/\.js(?:\?|$)|\.css(?:\?|$)/.test(s)))assert.ok(shell.includes(link.replace(/^\.\//,"").replace(/^\//,"")),"Entry missing from shell: "+link);
+const compressed=(ext:string)=>assets.filter(a=>a.file.startsWith("assets"+sep)&&a.file.endsWith(ext)).reduce((sum,a)=>sum+gzipSync(readFileSync(resolve(root,a.file))).length,0);
+const jsGzip=compressed(".js"),cssGzip=compressed(".css");
+assert.ok(jsGzip<=135*1024,"JS gzip budget exceeded: "+jsGzip);
+assert.ok(cssGzip<=8*1024,"CSS gzip budget exceeded: "+cssGzip);
+console.log(JSON.stringify({shellFiles:shell.length,jsGzip,cssGzip,budgetJs:135*1024,budgetCss:8*1024}));

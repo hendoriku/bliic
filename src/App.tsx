@@ -14,6 +14,9 @@ import { analyzeRecommendations, OBJECTIVES, OBJECTIVE_LABEL, type Objective, ty
 import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
 import { QuotaScenario } from "./quota/QuotaScenario.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
+import { ProfileDashboard } from "./profile/ProfileDashboard.tsx";
+import { useProfile } from "./profile/useProfile.ts";
+import type { UsageProfile } from "./profile/model.ts";
 import { PackageTools } from "./shortlist/PackageTools.tsx";
 import { SelectionContext } from "./shortlist/PackageActions.tsx";
 import { useWatchlist } from "./shortlist/useWatchlist.ts";
@@ -56,6 +59,7 @@ export function App() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
   const [compare,setCompare]=useState<string[]>([]);
+  const profile=useProfile();
   const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
@@ -268,7 +272,7 @@ export function App() {
             )}
             {(compare.length>0 || watch.list.length>0) && tab!=="katalog" && <div className="selection-bar"><button type="button" className="tbtn" id="open-package-tools" onClick={()=>{setToolsOpen(true);setTab("katalog");}}>Lihat pilihan · {compare.length} dibandingkan · {watch.list.length} dipantau</button></div>}
             {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} compare={compare} setCompare={setCompare} open={toolsOpen} setOpen={setToolsOpen} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
-            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} />}
+            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} profile={profile} />}
             {tab === "bantu" && <Wizard items={load.items} view={view} onViewChange={setView} />}
             {tab === "operator" && <OperatorAdvisor items={load.items} onSeeCatalog={seeCatalog} />}
             <p className="updated" title={`Terakhir diperbarui ${formatDateTime(load.at)}`}>
@@ -305,12 +309,13 @@ function uniq(items: IbpItem[], pick: (i: IbpItem) => string): string[] {
   return [...new Set(items.map(pick))].sort();
 }
 
-function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void }) {
+function Recommend({ items, view, onViewChange, profile }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void; profile:ReturnType<typeof useProfile> }) {
   const [budget, setBudget] = useState("");
   const [minGb, setMinGb] = useState("");
   const [minDays, setMinDays] = useState("");
   const [op, setOp] = useState("");
   const [objective, setObjective] = useState<Objective>("gb-day");
+  const [plannerSeed,setPlannerSeed]=useState<{profile:UsageProfile;revision:number}|null>(null);
   const [scenarioSeed,setScenarioSeed]=useState<{code:string;daily:string;horizon:string;revision:number}|null>(null);
 
   const ops = useMemo(() => uniq(items, (i) => i.operator), [items]);
@@ -327,7 +332,8 @@ function Recommend({ items, view, onViewChange }: { items: IbpItem[]; view: View
 
   return (
     <section>
-      <CostPlanner items={items} onScenario={(code,daily,horizon)=>setScenarioSeed(prev=>({code,daily,horizon,revision:(prev?.revision??0)+1}))} />
+      <ProfileDashboard items={items} state={profile} onApply={p=>setPlannerSeed(prev=>({profile:p,revision:(prev?.revision??0)+1}))}/>
+      <CostPlanner items={items} seed={plannerSeed} onScenario={(code,daily,horizon)=>setScenarioSeed(prev=>({code,daily,horizon,revision:(prev?.revision??0)+1}))} />
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>Anggaran maksimum per pembelian (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />

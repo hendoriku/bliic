@@ -20,3 +20,5 @@ Production branch: claude/wonderful-ptolemy-e4t37p. Unprotected at RC1; base 6e1
 6. Coordinate API rollback separately with the producer; no incidental backend changes.
 
 Product preview: use PR label `product-preview` for a single same-repository verification batch with short-lived APK artifacts, without live API acceptance. Remove label after the run. Debug signing keys may differ across runners; installing over a prior APK may fail. Do not uninstall a user's prior build without warning about loss of local watchlist and cache. No Play Store/release signing claim.
+
+Web app-shell update: the generated service worker caches only the exact versioned static shell, not API or checkout. Do not force activation over existing clients. New versions activate once old tabs/windows close; after deployment/rollback close old tabs and reopen, then verify version and fresh catalogue. Test first online load, offline reload with valid/expired/missing IndexedDB and upgrade on actual mobile browser. Native APK does not register the worker.
