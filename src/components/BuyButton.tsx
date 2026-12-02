@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { ShoppingCart } from "lucide-react";
 import { useContext, useState, type MouseEvent } from "react";
 import { CheckoutContext } from "./CheckoutContext.ts";
+import {checkoutBlockReason} from "../api/cache.ts";
 import { safeBuyUrl, type IbpItem } from "../api/ibp.ts";
 
 /**
@@ -11,7 +12,7 @@ import { safeBuyUrl, type IbpItem } from "../api/ibp.ts";
  * - Aplikasi Android (Capacitor): dibuka di dalam aplikasi lewat Chrome Custom Tabs, bukan memindahkan ke Chrome.
  */
 export function BuyButton({ item, small = false }: { item: IbpItem; small?: boolean }) {
-  const block=useContext(CheckoutContext);
+  const {block,at}=useContext(CheckoutContext);
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
   const cls = `btn${small ? " sm" : ""}`;
@@ -19,7 +20,7 @@ export function BuyButton({ item, small = false }: { item: IbpItem; small?: bool
   if (item.available && url && block) return <span className={`${cls} disabled`} data-checkout-blocked="" aria-disabled="true">{block}</span>;
   if (item.available && url) {
     const onClick = (e: MouseEvent) => {
-      if(navigator.onLine===false){e.preventDefault();return;}
+      if(at===null||checkoutBlockReason(navigator.onLine!==false,at,Date.now())){e.preventDefault();setFailed(true);return;}
       if (!Capacitor.isNativePlatform()) return;
       e.preventDefault();
       if (opening) return;
@@ -35,5 +36,5 @@ export function BuyButton({ item, small = false }: { item: IbpItem; small?: bool
       </a>
     );
   }
-  return <span className={`${cls} disabled`}>{item.available ? "Tidak tersedia" : "Habis"}</span>;
+  return <span className={`${cls} disabled`}>Tidak tersedia</span>;
 }

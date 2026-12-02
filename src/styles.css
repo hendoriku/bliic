@@ -367,3 +367,45 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
   .tabs button { padding-inline:4px; }
   .form { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Personal records: explicit user input, local-only, no catalogue dependency. */
+.personal-dashboard { display:grid; gap:10px; }
+.personal-dashboard .h2,.personal-dashboard p { margin-block:4px; }
+.personal-month { display:grid; gap:4px; max-width:240px; color:var(--muted); font-size:13px; }
+.personal-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; }
+.personal-metrics>div { display:grid; gap:4px; background:var(--surface); border:1px solid var(--line); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.personal-metrics small,.personal-metrics span { color:var(--muted); font-size:12px; }
+.personal-metrics strong { font-size:19px; font-variant-numeric:tabular-nums; }
+.personal-entries { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); }
+.personal-entry { background:var(--surface); }
+.personal-entry summary { cursor:pointer; color:var(--brand); font-size:13px; }
+.personal-entry .form { margin-top:8px; }
+.personal-readings { max-height:180px; overflow:auto; font-size:13px; }
+.personal-form button { align-self:end; }
+@media(max-width:440px){.tabs button { flex:0 0 auto; padding-inline:8px; }}
+
+.ledger-backup textarea { width:100%; min-width:0; resize:vertical; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px; }
+.ledger-backup label { display:grid; gap:5px; min-width:0; white-space:normal; }
+.ledger-backup .check { display:flex; align-items:flex-start; }
+.advanced-economics .comparison-table td { white-space:normal; }
+.personal-dashboard [data-ledger-conflict] { flex-wrap:wrap; }
+
+.personal-profile-controls { display:grid; gap:8px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; }
+.personal-profile-controls>label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+.watch-history summary { cursor:pointer; color:var(--brand); font-size:13px; }
+.watch-history .planner-metrics { margin-top:8px; }
+
+.insight-bars { display:grid; gap:8px; }
+.insight-row { display:grid; grid-template-columns:68px minmax(0,1fr) minmax(0,112px); align-items:center; gap:6px; font-size:12px; }
+.insight-row strong { text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.insight-track { height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+.insight-track span { display:block; height:100%; background:var(--brand); }
+.insight-attention { display:grid; gap:4px; }
+.price-visual { color:var(--text); min-width:0; }
+.price-visual svg { display:block; width:100%; max-width:400px; height:auto; color:var(--brand); }
+
+.personal-decision .comparison-table th,.personal-decision .comparison-table td { white-space:normal; min-width:90px; }
+.personal-decision .comparison-table th:first-child { overflow-wrap:anywhere; }
+
+.personal-dashboard select#personal-entry-filter { min-width:0; width:100%; }
+.personal-dashboard button:disabled { cursor:not-allowed; }

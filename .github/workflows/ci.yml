@@ -101,8 +101,21 @@ jobs:
           fi
       - name: Audit npm dependencies (including build tooling)
         id: audit
-        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && steps.scope.outputs.audit == 'true' }}
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' }}
         run: npm audit --audit-level=high
+
+      - name: Isolated dependency compatibility probe (maintainer label)
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        timeout-minutes: 8
+        run: node scripts/security-probe.mjs
+      - name: Upload dependency probe evidence (not release artifact)
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bliic-dependency-probe-${{ github.sha }}
+          path: security-probe-evidence/
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload short-lived acceptance APKs
         if: ${{ success() && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'release-acceptance') || contains(github.event.pull_request.labels.*.name, 'product-preview')) }}

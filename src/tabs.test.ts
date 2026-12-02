@@ -18,13 +18,14 @@ test("kosong atau tak dikenal -> tab bawaan (Bantu Pilih)", () => {
 });
 
 test("tabHash adalah kebalikan parseTab", () => {
-  for (const t of ["katalog", "rekomendasi", "bantu", "operator"] as const) assert.equal(parseTab(tabHash(t)), t);
+  for (const t of ["katalog", "rekomendasi", "bantu", "operator", "saya"] as const) assert.equal(parseTab(tabHash(t)), t);
 });
 
 test("navigasi keyboard tab berputar dan mendukung Home/End", () => {
-  assert.equal(nextTab("katalog", "ArrowLeft"), "operator");
-  assert.equal(nextTab("operator", "ArrowRight"), "katalog");
+  assert.equal(nextTab("katalog", "ArrowLeft"), "saya");
+  assert.equal(nextTab("operator", "ArrowRight"), "saya");
+  assert.equal(nextTab("saya", "ArrowRight"), "katalog");
   assert.equal(nextTab("bantu", "Home"), "katalog");
-  assert.equal(nextTab("bantu", "End"), "operator");
+  assert.equal(nextTab("bantu", "End"), "saya");
   assert.equal(nextTab("bantu", "Tab"), null);
 });

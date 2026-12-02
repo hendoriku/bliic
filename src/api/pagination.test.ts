@@ -182,3 +182,11 @@ test("snapshot non-paginated tidak menyembunyikan kode ganda sebelum validasi", 
   const data = await fetchAllPages(client);
   assert.throws(() => parseNetworkIbp(data), /Identitas/);
 });
+
+test("extreme derived price metric never poisons otherwise valid cached fields",()=>{
+ const overflow=normalizeItem({code:"A",price:1e300,volume_gb:1e-300,validity_days:1})!;
+ const underflow=normalizeItem({code:"B",price:1e-300,volume_gb:1e300,validity_days:1})!;
+ assert.equal(overflow.unit,null);assert.equal(underflow.unit,null);
+ assert.equal(normalizeItem({code:"C",price:1000,volume_gb:10,validity_days:5})?.unit,20);
+ assert.equal(normalizeItem({code:"D",price:1000,volume_gb:10,validity_days:5,rate_per_gb_day:21})?.unit,21);
+});

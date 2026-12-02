@@ -68,6 +68,18 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Internet Saya",
+      "short_name": "Internet Saya",
+      "url": "./#saya",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

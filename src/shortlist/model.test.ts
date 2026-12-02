@@ -47,3 +47,38 @@ test("invalid observation cannot become watch", () => {
   assert.deepEqual(addWatch([],item(),NaN),[]);
   assert.deepEqual(addWatch([],{...item(),price:-1},100),[]);
 });
+
+import {historyOf,historyStats,MAX_HISTORY} from "./model.ts";
+test("legacy history only reconstructs known points, no synthetic intermediate data",()=>{
+ const w=addWatch([],item(),100)[0];
+ const {history,...old}=w;
+ assert.deepEqual(historyOf({...old,last:{at:200,price:9000,available:true},checkedAt:200}).map(p=>p.at),[100,200]);
+ assert.equal(historyOf({...old,last:null,checkedAt:300}).at(-1)?.status,"unknown");
+});
+test("unchanged observations advance checkedAt without accumulating redundant points",()=>{
+ const w=observeWatchlist(addWatch([],item(),100),[item()],200)[0];
+ assert.equal(w.checkedAt,200);assert.equal(w.last?.at,200);assert.equal(historyOf(w).length,1);
+});
+test("history distinguishes missing, unpriced, identity changes and recovery",()=>{
+ let w=addWatch([],item(),100);
+ w=observeWatchlist(w,[],200);w=observeWatchlist(w,[{...item(),currency:"USD"}],300);
+ w=observeWatchlist(w,[{...item(),name:"Different"}],400);w=observeWatchlist(w,[item("A",8000)],500);
+ assert.deepEqual(historyOf(w[0]).map(p=>p.status),["priced","missing","unpriced","identity","priced"]);
+ assert.equal(historyStats(w[0]).min,8000);assert.equal(historyStats(w[0]).max,10000);
+});
+test("history retention bounded, baseline intact and stored data reloads",()=>{
+ let w=addWatch([],item(),100);
+ for(let i=1;i<=40;i++)w=observeWatchlist(w,[item("A",10000+i)],100+i);
+ assert.equal(historyOf(w[0]).length,MAX_HISTORY);assert.equal(w[0].first.price,10000);
+ assert.equal(historyStats(w[0]).min,10000);assert.deepEqual(decodeWatchlist(JSON.stringify(w)),w);
+});
+test("invalid or unordered history is rejected",()=>{
+ const w=addWatch([],item(),100)[0];
+ assert.deepEqual(decodeWatchlist(JSON.stringify([{...w,history:[{at:101,status:"priced",price:1,available:true}]}])),[]);
+});
+
+import {parseStoredWatchlist} from "./model.ts";
+test("strict persisted watchlist rejects entire malformed payload instead of salvaging and overwriting",()=>{
+ const w=addWatch([],item(),100);assert.deepEqual(parseStoredWatchlist(null),[]);assert.deepEqual(parseStoredWatchlist(JSON.stringify(w)),w);
+ for(const raw of ["","{bad",JSON.stringify([null,...w]),JSON.stringify([...w,...w]),JSON.stringify(Array.from({length:MAX_WATCH+1},(_,i)=>({...w[0],code:String(i)})))])assert.equal(parseStoredWatchlist(raw),null);
+});

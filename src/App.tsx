@@ -8,6 +8,9 @@ import { fetchIbpConditional, type IbpItem } from "./api/ibp.ts";
 import { ItemsView } from "./components/ItemsView.tsx";
 import { CheckoutContext } from "./components/CheckoutContext.ts";
 import { ShellUpdateNotice } from "./components/ShellUpdateNotice.tsx";
+import { PersonalDashboard } from "./personal/PersonalDashboard.tsx";
+import { useLedger } from "./personal/useLedger.ts";
+import { localDay } from "./personal/model.ts";
 import { ViewToggle } from "./components/ViewToggle.tsx";
 import { usePersistentState } from "./hooks.ts";
 import { nextTab, parseTab, tabHash, type Tab } from "./tabs.ts";
@@ -16,6 +19,7 @@ import { analyzeRecommendations, OBJECTIVES, OBJECTIVE_LABEL, type Objective, ty
 import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
 import { QuotaScenario } from "./quota/QuotaScenario.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
+import { AdvancedEconomics } from "./economics/AdvancedEconomics.tsx";
 import { ProfileDashboard } from "./profile/ProfileDashboard.tsx";
 import { useProfile } from "./profile/useProfile.ts";
 import type { UsageProfile } from "./profile/model.ts";
@@ -63,6 +67,9 @@ export function App() {
   const watch = useWatchlist(load.kind === "ok" ? load.items : null, load.kind === "ok" ? load.at : null);
   const [compare,setCompare]=useState<string[]>([]);
   const profile=useProfile();
+  const ledger=useLedger();
+  const [confirmWatchReset,setConfirmWatchReset]=useState(false);
+  const [pendingPlan,setPendingPlan]=useState<UsageProfile|null>(null);
   const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
@@ -247,12 +254,15 @@ export function App() {
           <button type="button" id="tab-rekomendasi" role="tab" aria-controls="active-panel" tabIndex={tab === "rekomendasi" ? 0 : -1} aria-selected={tab === "rekomendasi"} onClick={() => setTab("rekomendasi")}><Calculator size={16} aria-hidden />Rekomendasi</button>
           <button type="button" id="tab-bantu" role="tab" aria-controls="active-panel" tabIndex={tab === "bantu" ? 0 : -1} aria-selected={tab === "bantu"} onClick={() => setTab("bantu")}><WandSparkles size={16} aria-hidden />Bantu Pilih</button>
           <button type="button" id="tab-operator" role="tab" aria-controls="active-panel" tabIndex={tab === "operator" ? 0 : -1} aria-selected={tab === "operator"} onClick={() => setTab("operator")}><RadioTower size={16} aria-hidden />Operator</button>
+          <button type="button" id="tab-saya" role="tab" aria-controls="active-panel" tabIndex={tab === "saya" ? 0 : -1} aria-selected={tab === "saya"} onClick={() => setTab("saya")}>Internet Saya</button>
         </nav>
       </header>
 
       <main>
         <ShellUpdateNotice/>
+        {watch.blocked&&<div className="catalogue-status" role="alert" data-watch-storage-blocked=""><div>{watch.status==="conflict"?"Watchlist berubah di penyimpanan. Muat ulang sebelum mengedit.":"Watchlist tidak valid; data lama tidak ditimpa."}</div><div className="tool-actions"><button type="button" className="tbtn" id="watch-storage-reload" onClick={()=>{watch.reload();setConfirmWatchReset(false);}}>Muat ulang watchlist</button>{watch.status==="corrupt"&&<><button type="button" className="tbtn" id="watch-reset-request" onClick={()=>setConfirmWatchReset(v=>!v)}>Hapus data watchlist rusak</button>{confirmWatchReset&&<button type="button" className="tbtn" id="watch-reset-confirm" onClick={()=>{if(watch.clear())setConfirmWatchReset(false);}}>Konfirmasi hapus permanen</button>}</>}</div></div>}
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null} catalogueReady={usable} onPlan={p=>{setPendingPlan(p);setTab("rekomendasi");}}/>:<>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (
           <div className="state error" role="alert">
@@ -267,10 +277,10 @@ export function App() {
             <button className="tbtn" onClick={() => void reload({ force: true })}>Segarkan</button>
           </div>
         )}
-        {!usable && (profile.profile||watch.list.length>0||!profile.persisted||!watch.persisted) && <details className="local-data-controls"><summary>Kelola data lokal</summary><p>Profil dan watchlist dapat dihapus tanpa katalog atau koneksi.</p><div className="tool-actions">{profile.profile&&<button type="button" className="tbtn" onClick={profile.clear}>Hapus profil</button>}{watch.list.length>0&&<button type="button" className="tbtn" onClick={watch.clear}>Hapus watchlist</button>}</div>{(!profile.persisted||!watch.persisted)&&<p role="status">Penyimpanan diblokir; perubahan penyimpanan belum dapat dipastikan.</p>}</details>}
+        {!usable && (profile.profile||watch.list.length>0||!profile.persisted||!watch.persisted) && <details className="local-data-controls"><summary>Kelola data lokal</summary><p>Profil dan watchlist dapat dihapus tanpa katalog atau koneksi.</p><div className="tool-actions">{profile.profile&&<button type="button" className="tbtn" onClick={profile.clear}>Hapus profil</button>}{watch.list.length>0&&<button type="button" className="tbtn" disabled={watch.blocked} onClick={watch.clear}>Hapus watchlist</button>}</div>{(!profile.persisted||!watch.persisted)&&<p role="status">Penyimpanan diblokir; perubahan penyimpanan belum dapat dipastikan.</p>}</details>}
         {load.kind === "ok" && isUsableAge(load.at, now) && (
           <SelectionContext.Provider value={{compare,setCompare,watch,snapshotAt:load.at}}>
-            <CheckoutContext.Provider value={checkoutBlock}>
+            <CheckoutContext.Provider value={{block:checkoutBlock,at:load.at}}>
             {!online && <div className="catalogue-status" role="status" data-offline-status=""><TriangleAlert size={16} aria-hidden/><span>Offline · katalog tersimpan untuk analisis. Pembelian dinonaktifkan.</span></div>}
             {online && checkoutBlock && <div className="catalogue-status" role="status"><TriangleAlert size={16} aria-hidden/><span>Harga perlu diperbarui sebelum membeli.</span></div>}
             {!load.refreshing && now - load.at > STALE_WARN_MS && (
@@ -287,7 +297,7 @@ export function App() {
             )}
             {(compare.length>0 || watch.list.length>0) && tab!=="katalog" && <div className="selection-bar"><button type="button" className="tbtn" id="open-package-tools" onClick={()=>{setToolsOpen(true);setTab("katalog");}}>Lihat pilihan · {compare.length} dibandingkan · {watch.list.length} dipantau</button></div>}
             {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} compare={compare} setCompare={setCompare} open={toolsOpen} setOpen={setToolsOpen} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
-            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} profile={profile} />}
+            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} profile={profile} incomingPlan={pendingPlan} onPlanConsumed={()=>setPendingPlan(null)} />}
             {tab === "bantu" && <Wizard items={load.items} view={view} onViewChange={setView} />}
             {tab === "operator" && <OperatorAdvisor items={load.items} onSeeCatalog={seeCatalog} />}
             <p className="updated" title={`Terakhir diperbarui ${formatDateTime(load.at)}`}>
@@ -302,6 +312,7 @@ export function App() {
             </CheckoutContext.Provider>
           </SelectionContext.Provider>
         )}
+        </>}
         </div>
       </main>
 
@@ -325,13 +336,14 @@ function uniq(items: IbpItem[], pick: (i: IbpItem) => string): string[] {
   return [...new Set(items.map(pick))].sort();
 }
 
-function Recommend({ items, view, onViewChange, profile }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void; profile:ReturnType<typeof useProfile> }) {
+function Recommend({ items, view, onViewChange, profile,incomingPlan,onPlanConsumed }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void; profile:ReturnType<typeof useProfile>;incomingPlan:UsageProfile|null;onPlanConsumed:()=>void }) {
   const [budget, setBudget] = useState("");
   const [minGb, setMinGb] = useState("");
   const [minDays, setMinDays] = useState("");
   const [op, setOp] = useState("");
   const [objective, setObjective] = useState<Objective>("gb-day");
-  const [plannerSeed,setPlannerSeed]=useState<{profile:UsageProfile;revision:number}|null>(null);
+  const [plannerSeed,setPlannerSeed]=useState<{profile:UsageProfile;revision:number}|null>(()=>incomingPlan?{profile:incomingPlan,revision:1}:null);
+  useEffect(()=>{if(incomingPlan)onPlanConsumed();},[incomingPlan,onPlanConsumed]);
   const [scenarioSeed,setScenarioSeed]=useState<{code:string;daily:string;horizon:string;revision:number}|null>(null);
 
   const ops = useMemo(() => uniq(items, (i) => i.operator), [items]);
@@ -350,6 +362,7 @@ function Recommend({ items, view, onViewChange, profile }: { items: IbpItem[]; v
     <section>
       <ProfileDashboard items={items} state={profile} onApply={p=>setPlannerSeed(prev=>({profile:p,revision:(prev?.revision??0)+1}))}/>
       <CostPlanner items={items} seed={plannerSeed} onScenario={(code,daily,horizon)=>setScenarioSeed(prev=>({code,daily,horizon,revision:(prev?.revision??0)+1}))} />
+      <AdvancedEconomics items={items}/>
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>Anggaran maksimum per pembelian (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />

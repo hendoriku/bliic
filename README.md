@@ -69,3 +69,17 @@ Profil penggunaan disimpan hanya saat pengguna memilih Simpan, dapat dihapus, da
 Offline or data older than five minutes disables checkout until appropriate refresh; valid cached data remain available for analysis. Malformed cache snapshots are rejected entirely. Profile/watchlist can be deleted even when the catalogue is unavailable. Web shell installation uses per-asset integrity checks; production rollout requires upgrade/rollback validation.
 
 A pending shell update displays a notice and waits for existing tabs to close. Emergency pre-worker rollback uses the scoped retirement template described in the release runbook; it is not part of a normal build. Preview APK is debug-only.
+
+Phase II (isolated development): Internet Saya provides local manual purchase/active package records, monthly expenses, dated remaining quota, bounded forecast, and confirmed closing economics. It works without usable catalogue, does not read device data, and never infers successful Babelii purchase. No server sync. First inactive date is exclusive; manual remaining readings do not prove unrestricted quota.
+
+Advanced economics includes Pareto tradeoffs and sampled single-package repeat-cost comparisons, not exact break-even or mixed-package optimization. Internet Saya adds weighted historical cost with coverage and explicit JSON backup/restore. Backup text is unencrypted and stays local; detected cross-tab changes require reload before edits (not atomic synchronization).
+
+Internet Saya supports up to eight local profiles and aggregate monthly expenses, with explicit v1→v2 migration when adding a profile. Back up before downgrading; older Phase II builds do not understand v2. Watchlist records up to 24 observed price/status changes per product, not continuous market history.
+
+Visual analytics adds recorded price markers (not interpolated prices), six-month local expense summaries and evidence-bounded personal insights. Missing observations are not zero spend, current month is not compared to a completed month, and attention is in-app only.
+
+Decision Center connects personal and household records with an explicitly chosen renewal simulation. It transfers input to the existing cost planner without changing saved recommendation preferences, combining quota, or scheduling purchases. Observed consumption and remaining current-month budget are optional explicit inputs.
+
+Phase II consolidation adds status filtering and bounded raw recovery for unsupported personal ledger data. Security-probe is a maintainer-only CI experiment, not an approved dependency change or release. Normal audit remains enforced.
+
+Pareto filtering uses an exact sorted prefix-minimum scan; equal objective vectors retain distinct identities. Personal dashboard memoizes derived scoped data. Dependency probe must include tracked fixtures and complete candidate acceptance before promotion.
