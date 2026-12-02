@@ -151,6 +151,9 @@ try {
   await check("objective changes ranking", "document.querySelector('#recommend-candidate')?.value === 'SMOKE0' && document.querySelector('#recommend-objective')?.value === 'price'");
   await evaluate("(() => { const e=document.querySelector('#recommend-baseline'); e.value='SMOKE1'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await check("explicit recommendation baseline", "document.querySelector('[data-tradeoff-price]')?.dataset.tradeoffPrice === '-1000' && window.__bliicSmoke.calls===1");
+  await evaluate("(() => {const e=document.querySelector('#recommend-candidate');e.value='SMOKE1';e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("recommendation never compares a package with itself","document.querySelector('#recommend-candidate').value==='SMOKE1' && document.querySelector('#recommend-baseline').value==='' && !document.querySelector('[data-recommend-tradeoff]')");
+  await evaluate("(() => {const e=document.querySelector('#recommend-candidate');e.value='SMOKE0';e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
   await evaluate("if(!document.querySelector('.quota-scenario').open) document.querySelector('.quota-scenario summary').click(); true");
   await check("quota scenario has no implicit assumption", "!!document.querySelector('#quota-scenario-share') && document.querySelector('#quota-scenario-share').value==='' && !document.querySelector('[data-quota-scenario]')");
   await evaluate("(() => { const e=document.querySelector('#quota-scenario-package'); e.value='SMOKE0'; e.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
@@ -300,6 +303,9 @@ try {
   await evaluate("document.querySelector('.personal-insights summary').click();true");
   await check("household insight uses recorded scope offline","document.querySelectorAll('[data-insight-month]').length===6 && document.querySelector('[data-insight-total=\\\"80000\\\"]')!==null && !document.querySelector('[data-insight-change]') && window.__bliicSmoke.calls===0");
   await check("household view sums spend without assigning purchases","document.querySelector('[data-personal-expense]').dataset.personalExpense==='80000' && document.querySelector('#personal-add').disabled && document.querySelectorAll('[data-personal-entry]').length===2");
+  await evaluate("(() => {const e=document.querySelector('#personal-entry-filter');e.value='closed';e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("personal status filter preserves household spending","document.querySelectorAll('[data-personal-entry]').length===1 && document.querySelector('[data-personal-expense]').dataset.personalExpense==='80000'");
+  await evaluate("(() => {const e=document.querySelector('#personal-entry-filter');e.value='all';e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
   await evaluate("document.querySelector('.personal-decision summary').click();true");
   await check("household decision keeps independent budgets and evidence","document.querySelectorAll('[data-household-profile]').length===2 && Array.from(document.querySelectorAll('[data-household-spend]')).map(e=>Number(e.dataset.householdSpend)).reduce((a,b)=>a+b,0)===80000 && !document.querySelector('#renewal-plan')");
   await evaluate("(() => {const s=document.querySelector('#personal-profile');s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
@@ -311,6 +317,13 @@ try {
   await check("external ledger change blocks stale editing","!!document.querySelector('[data-ledger-conflict]') && document.querySelector('#personal-add').disabled");
   await evaluate("document.querySelector('#ledger-reload').click();true");
   await check("explicit reload reconciles ledger","!document.querySelector('[data-ledger-conflict]') && document.querySelector('[data-personal-expense]')?.dataset.personalExpense==='0'");
+  await evaluate("(() => {const k='bliic:personal-ledger:v1',v='{\"version\":99,\"entries\":[]}';localStorage.setItem(k,v);window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:v,storageArea:localStorage}));return true;})()");
+  await check("unknown ledger version triggers conflict before reload","!!document.querySelector('[data-ledger-conflict]')");
+  await evaluate("document.querySelector('#ledger-reload').click();true");
+  await evaluate("(() => {const d=document.querySelector('.ledger-backup');if(!d.open)d.querySelector('summary').click();return true;})()");
+  await check("unknown ledger remains recoverable and protected","!!document.querySelector('#ledger-recover-raw') && document.querySelector('#ledger-import').disabled && document.querySelector('#personal-add').disabled");
+  await evaluate("document.querySelector('#ledger-recover-raw').click();true");
+  await check("raw recovery leaves unknown bytes untouched","document.querySelector('#ledger-export-text')?.value===localStorage.getItem('bliic:personal-ledger:v1') && JSON.parse(localStorage.getItem('bliic:personal-ledger:v1')).version===99");
   await evaluate("localStorage.removeItem('bliic:personal-ledger:v1');window.dispatchEvent(new StorageEvent('storage',{key:'bliic:personal-ledger:v1',newValue:null,storageArea:localStorage}));true");
   await evaluate("document.querySelector('#ledger-reload').click();true");
   shellOffline=false;

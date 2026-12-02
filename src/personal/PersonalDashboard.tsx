@@ -15,6 +15,7 @@ export function PersonalDashboard({store,today,budget,catalogueReady,onPlan}:{st
   const [confirmClear,setConfirmClear]=useState(false);
   const [error,setError]=useState("");
   const [selected,setSelected]=useState(DEFAULT_PROFILE);
+  const [entryFilter,setEntryFilter]=useState("all");
   const [profileForm,setProfileForm]=useState(false);
   const [editProfile,setEditProfile]=useState(false);
   const [deleteProfile,setDeleteProfile]=useState(false);
@@ -27,15 +28,15 @@ export function PersonalDashboard({store,today,budget,catalogueReady,onPlan}:{st
   const history=historicalEconomics(scoped,month);
   const active=scoped.entries.filter(e=>packageStatus(e,today)==="active");
   const canWrite=store.status!=="corrupt"&&store.status!=="conflict";
-  const sorted=[...scoped.entries].sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
+  const sorted=scoped.entries.filter(e=>entryFilter==="all"||packageStatus(e,today)===entryFilter).sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
   return <section className="personal-dashboard">
     <h2 className="h2">Internet Saya</h2>
     <p className="planner-muted">Catatan manual untuk kebutuhan pribadi, keluarga atau perangkat yang Anda beri label sendiri. Tidak membaca konsumsi perangkat, tidak mengakses akun operator, dan bukan bukti transaksi Babelii. Data hanya tersimpan di perangkat ini.</p>
     {store.status==="corrupt"&&<p role="alert">Catatan tersimpan tidak valid. Data lama tidak ditimpa. Hapus catatan secara eksplisit untuk mulai kembali.</p>}
-    {store.status==="conflict"&&<div role="alert" className="catalogue-status" data-ledger-conflict="">Catatan di penyimpanan berubah atau belum dibaca. Untuk menghindari menimpa data, muat ulang catatan sebelum mengedit. Perubahan sesi yang belum disimpan akan hilang.<button type="button" className="tbtn" id="ledger-reload" onClick={()=>{store.reload();setAddOpen(false);setConfirmClear(false);setError("");}}>Muat ulang catatan</button></div>}
+    {store.status==="conflict"&&<div role="alert" className="catalogue-status" data-ledger-conflict="">Catatan di penyimpanan berubah atau belum dibaca. Untuk menghindari menimpa data, muat ulang catatan sebelum mengedit. Perubahan sesi yang belum disimpan akan hilang.<button type="button" className="tbtn" id="ledger-reload" onClick={()=>{store.reload();setAddOpen(false);setConfirmClear(false);setProfileForm(false);setDeleteProfile(false);setError("");}}>Muat ulang catatan</button></div>}
     {store.status==="session"&&<p role="status">Penyimpanan lokal tidak dapat dipastikan. Catatan sesi dapat hilang setelah aplikasi ditutup; penghapusan data lama mungkin belum berhasil.</p>}
     <div className="personal-profile-controls">
-      <label>Profil pengeluaran<select id="personal-profile" value={scope} onChange={e=>{setSelected(e.target.value);setAddOpen(false);setProfileForm(false);setDeleteProfile(false);setError("");}}>{profiles.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}<option value="all">Semua profil</option></select></label>
+      <label>Profil pengeluaran<select id="personal-profile" value={scope} onChange={e=>{setSelected(e.target.value);setEntryFilter("all");setAddOpen(false);setProfileForm(false);setDeleteProfile(false);setError("");}}>{profiles.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}<option value="all">Semua profil</option></select></label>
       <div className="tool-actions">
         <button id="personal-new-profile" className="tbtn" type="button" disabled={!canWrite||profiles.length>=MAX_PROFILES} onClick={()=>{setEditProfile(false);setProfileForm(v=>!v);setDeleteProfile(false);setAddOpen(false);}}>Tambah profil</button>
         {selectedProfile&&scope!==DEFAULT_PROFILE&&<><button id="personal-edit-profile" className="tbtn" type="button" disabled={!canWrite} onClick={()=>{setEditProfile(true);setProfileForm(true);setDeleteProfile(false);setAddOpen(false);}}>Ubah profil</button><button id="personal-remove-profile" className="tbtn" type="button" disabled={!canWrite||scoped.entries.length>0} onClick={()=>{setDeleteProfile(v=>!v);setProfileForm(false);}}>Hapus profil kosong</button></>}
@@ -76,7 +77,8 @@ export function PersonalDashboard({store,today,budget,catalogueReady,onPlan}:{st
       <button className="tbtn" type="submit" id="personal-save">Simpan pembelian</button>
     </form>}
     {error&&<p role="alert">{error}</p>}
-    {!sorted.length&&<p className="planner-muted">Belum ada catatan pembelian.</p>}
+    {scoped.entries.length>0&&<label className="personal-month">Tampilkan catatan<select id="personal-entry-filter" value={entryFilter} onChange={e=>setEntryFilter(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="expired">Kedaluwarsa, belum ditutup</option><option value="closed">Ditutup</option></select></label>}
+    {!sorted.length&&<p className="planner-muted">{scoped.entries.length?"Tidak ada catatan dengan status ini.":"Belum ada catatan pembelian."}</p>}
     <div className="personal-entries">{sorted.map(entry=><PackageEntry key={entry.id} entry={entry} store={store} today={today} profileName={profiles.find(p=>p.id===entryProfile(entry))?.name??"Pribadi"}/>)}</div>
     {(store.ledger.entries.length>0||store.ledger.version===2||store.status!=="ready")&&<div className="tool-actions"><button className="tbtn" type="button" id="personal-clear" onClick={()=>setConfirmClear(v=>!v)}>Hapus semua catatan</button>{confirmClear&&<><span>Penghapusan permanen seluruh profil tambahan dan catatan pada perangkat ini.</span><button type="button" className="tbtn" id="personal-confirm-clear" disabled={store.status==="conflict"} onClick={()=>{if(store.clear()){setConfirmClear(false);setAddOpen(false);setSelected(DEFAULT_PROFILE);setProfileForm(false);setDeleteProfile(false);setError("");}else setError("Muat ulang catatan terlebih dahulu.");}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={()=>setConfirmClear(false)}>Batal</button></>}</div>}
   </section>;
@@ -85,6 +87,7 @@ function PackageEntry({entry,store,today,profileName}:{entry:Entry;store:Store;t
   const [mode,setMode]=useState<"reading"|"close"|"delete"|null>(null);
   const [error,setError]=useState("");
   const status=packageStatus(entry,today),prediction=forecast(entry,today),economics=finalEconomics(entry);
+  const writable=store.status!=="conflict"&&store.status!=="corrupt";
   const last=entry.readings.at(-1);
   const done=()=>{setMode(null);setError("");};
   return <article className="planner-result personal-entry" data-personal-entry={entry.id}>
@@ -100,17 +103,17 @@ function PackageEntry({entry,store,today,profileName}:{entry:Entry;store:Store;t
     {prediction?<p className="planner-muted">Proyeksi konstan dari {prediction.from} sampai {prediction.to}; bukan pembacaan kuota saat ini.</p>:status==="active"&&<p className="planner-muted">Prediksi memerlukan minimal dua catatan berbeda tanggal, konsumsi positif, dan catatan terbaru maksimal 7 hari.</p>}
     {last&&<details><summary>Catatan sisa kuota ({entry.readings.length}/{MAX_READINGS})</summary><div className="personal-readings">{[...entry.readings].reverse().map(r=><p key={r.day}>{r.day} · {gb(r.remainingGb)}</p>)}</div></details>}
     <div className="tool-actions">
-      {entry.closedOn===null&&entry.readings.length<MAX_READINGS&&<button className="tbtn" type="button" data-add-reading="" onClick={()=>{setError("");setMode(mode==="reading"?null:"reading");}}>Catat sisa kuota</button>}
-      {entry.closedOn===null&&<button className="tbtn" type="button" data-close-entry="" onClick={()=>{setError("");setMode(mode==="close"?null:"close");}}>Tutup paket</button>}
-      <button className="tbtn" type="button" onClick={()=>{setError("");setMode(mode==="delete"?null:"delete");}}>Hapus catatan</button>
+      {entry.closedOn===null&&entry.readings.length<MAX_READINGS&&<button disabled={!writable} className="tbtn" type="button" data-add-reading="" onClick={()=>{setError("");setMode(mode==="reading"?null:"reading");}}>Catat sisa kuota</button>}
+      {entry.closedOn===null&&<button disabled={!writable} className="tbtn" type="button" data-close-entry="" onClick={()=>{setError("");setMode(mode==="close"?null:"close");}}>Tutup paket</button>}
+      <button disabled={!writable} className="tbtn" type="button" onClick={()=>{setError("");setMode(mode==="delete"?null:"delete");}}>Hapus catatan</button>
     </div>
-    {mode==="reading"&&<form className="form" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const next=addReading(store.ledger,entry.id,{day:String(d.get("day")),remainingGb:Number(d.get("remaining"))},today);if(!next||!store.save(next)){setError("Gunakan tanggal setelah catatan sebelumnya, sebelum kedaluwarsa, dan sisa kuota tidak melebihi sebelumnya.");return;}done();}}>
+    {writable&&mode==="reading"&&<form className="form" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const next=addReading(store.ledger,entry.id,{day:String(d.get("day")),remainingGb:Number(d.get("remaining"))},today);if(!next||!store.save(next)){setError("Gunakan tanggal setelah catatan sebelumnya, sebelum kedaluwarsa, dan sisa kuota tidak melebihi sebelumnya.");return;}done();}}>
       <label>Tanggal pengamatan<input name="day" type="date" min={entry.activatedOn} max={today} required defaultValue={today<entry.expiresOn?today:""}/></label><label>Sisa kuota (GB)<input name="remaining" type="number" required min="0" max="100000" step="any"/></label><button className="tbtn" data-save-reading="" type="submit">Simpan pengamatan</button>
     </form>}
-    {mode==="close"&&<form className="form" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const next=closeEntry(store.ledger,entry.id,String(d.get("day")),nullable(d.get("final")),today);if(!next||!store.save(next)){setError("Tanggal penutupan dan kuota akhir tidak konsisten.");return;}done();}}>
+    {writable&&mode==="close"&&<form className="form" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const next=closeEntry(store.ledger,entry.id,String(d.get("day")),nullable(d.get("final")),today);if(!next||!store.save(next)){setError("Tanggal penutupan dan kuota akhir tidak konsisten.");return;}done();}}>
       <label>Tanggal berakhir/dihentikan<input name="day" type="date" required min={entry.activatedOn} max={today<entry.expiresOn?today:entry.expiresOn} defaultValue={today<entry.expiresOn?today:entry.expiresOn}/></label><label>Sisa kuota terkonfirmasi pada tanggal tersebut (opsional)<input name="final" type="number" min="0" max="100000" step="any"/></label><button type="submit" className="tbtn" data-save-close="">Konfirmasi tutup</button><p className="planner-muted">Kosongkan sisa akhir jika tidak diketahui. Tidak menganggap kuota terakhir otomatis menjadi kuota terbuang.</p>
     </form>}
-    {mode==="delete"&&<div className="tool-actions"><span>Hapus pembelian dan seluruh pengamatannya?</span><button type="button" className="tbtn" onClick={()=>{if(!store.save({...store.ledger,entries:store.ledger.entries.filter(e=>e.id!==entry.id)}))setError("Tidak dapat menghapus.");else done();}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={done}>Batal</button></div>}
+    {writable&&mode==="delete"&&<div className="tool-actions"><span>Hapus pembelian dan seluruh pengamatannya?</span><button type="button" className="tbtn" onClick={()=>{if(!store.save({...store.ledger,entries:store.ledger.entries.filter(e=>e.id!==entry.id)}))setError("Tidak dapat menghapus.");else done();}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={done}>Batal</button></div>}
     {error&&<p role="alert">{error}</p>}
   </article>;
 }

@@ -9,8 +9,8 @@ export function RecommendationEvidence({ analysis }: {analysis: RecommendationAn
   const candidates=analysis.results.map(r=>r.item);
   const options=[...candidates];
   if (analysis.cheapest && !options.some(i=>i.code===analysis.cheapest!.code)) options.push(analysis.cheapest);
-  const candidate=candidates.find(i=>i.code===candidateCode)??candidates[0];
-  const baseline=options.find(i=>i.code===baselineCode);
+  const candidate=candidateCode?candidates.find(i=>i.code===candidateCode):candidates[0];
+  const baseline=options.find(i=>i.code===baselineCode&&i.code!==candidate?.code);
   const delta=candidate&&baseline ? compareRecommendation(candidate,baseline,analysis.objective):null;
   return <details className="cost-planner recommendation-evidence">
     <summary>Mengapa paket ini direkomendasikan?</summary>
@@ -20,20 +20,22 @@ export function RecommendationEvidence({ analysis }: {analysis: RecommendationAn
         <p className="planner-muted">Diurutkan menurut {OBJECTIVE_LABEL[analysis.objective].toLowerCase()}, lalu harga pembelian dan kode produk jika seri. Kuota dan masa aktif berasal dari katalog, bukan tebakan nama atau kuota bebas pakai.</p>
         <dl className="recommendation-exclusions">{EXCLUSIONS.map(reason=><div key={reason}><dt>{EXCLUSION_LABEL[reason]}</dt><dd data-exclusion={reason}>{analysis.excluded[reason]}</dd></div>)}</dl>
         <p className="planner-muted">Satu paket dihitung sekali pada alasan pertama yang gagal. Paket mungkin juga gagal pada kriteria lain.</p>
-        {candidate && <div className="evidence-comparison">
+        {candidates.length>0 && <div className="evidence-comparison">
           <h3>Bandingkan dengan paket acuan</h3>
           <label>Paket rekomendasi
-            <select id="recommend-candidate" value={candidate.code} onChange={e=>setCandidateCode(e.target.value)}>
+            <select id="recommend-candidate" value={candidate?.code??""} onChange={e=>{setCandidateCode(e.target.value);if(e.target.value===baselineCode)setBaselineCode("");}}>
+              {!candidate&&<option value="" disabled>Pilih rekomendasi yang masih memenuhi kriteria</option>}
               {candidates.map(i=><option key={i.code} value={i.code}>{i.name} · {rupiah(i.price)}</option>)}
             </select>
           </label>
           <label>Paket acuan (pilihan Anda)
             <select id="recommend-baseline" value={baseline?.code??""} onChange={e=>setBaselineCode(e.target.value)}>
               <option value="">Pilih paket pembanding</option>
-              {options.filter(i=>i.code!==candidate.code).map(i=><option key={i.code} value={i.code}>{i.name} · {rupiah(i.price)}{i.code===analysis.cheapest?.code?" (harga terendah)":""}</option>)}
+              {options.filter(i=>i.code!==candidate?.code).map(i=><option key={i.code} value={i.code}>{i.name} · {rupiah(i.price)}{i.code===analysis.cheapest?.code?" (harga terendah)":""}</option>)}
             </select>
           </label>
-          {baseline && baseline.code!==candidate.code && delta && <div className="planner-result" data-recommend-tradeoff="">
+          {!candidate&&<p role="status">Pilihan sebelumnya tidak lagi memenuhi kriteria. Pilih paket rekomendasi baru.</p>}
+          {candidate && baseline && delta && <div className="planner-result" data-recommend-tradeoff="">
             <div className="planner-result-top">Rekomendasi dibanding acuan yang dipilih</div>
             <dl className="planner-metrics">
               <div><dt>{OBJECTIVE_LABEL[analysis.objective]} rekomendasi</dt><dd>{rupiahPrecise(metric(candidate,analysis.objective)!)}</dd></div>

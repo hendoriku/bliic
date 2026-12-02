@@ -79,3 +79,5 @@ Internet Saya supports up to eight local profiles and aggregate monthly expenses
 Visual analytics adds recorded price markers (not interpolated prices), six-month local expense summaries and evidence-bounded personal insights. Missing observations are not zero spend, current month is not compared to a completed month, and attention is in-app only.
 
 Decision Center connects personal and household records with an explicitly chosen renewal simulation. It transfers input to the existing cost planner without changing saved recommendation preferences, combining quota, or scheduling purchases. Observed consumption and remaining current-month budget are optional explicit inputs.
+
+Phase II consolidation adds status filtering and bounded raw recovery for unsupported personal ledger data. Security-probe is a maintainer-only CI experiment, not an approved dependency change or release. Normal audit remains enforced.

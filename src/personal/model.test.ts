@@ -70,3 +70,10 @@ test("profile limit, edit and backup retain independent budgets",()=>{
  l=savePersonalProfile(l,{id:"p0",name:"Edited",monthlyBudget:0})!;
  assert.equal(profilesOf(l)[1].name,"Edited");assert.deepEqual(importLedger(exportLedger(l),today),l);
 });
+
+import {recoverableRaw} from "./backup.ts";
+test("raw recovery preserves unknown schema without trusting or rewriting bytes",()=>{
+ const raw=' {"version":99,"entries":[]} ';
+ assert.equal(recoverableRaw(raw),raw);assert.equal(importLedger(raw,today),null);
+ assert.equal(recoverableRaw(null),null);assert.equal(recoverableRaw(""),null);assert.equal(recoverableRaw("x".repeat(512001)),null);
+});
