@@ -68,6 +68,7 @@ export function App() {
   const [compare,setCompare]=useState<string[]>([]);
   const profile=useProfile();
   const ledger=useLedger();
+  const [confirmWatchReset,setConfirmWatchReset]=useState(false);
   const [pendingPlan,setPendingPlan]=useState<UsageProfile|null>(null);
   const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
@@ -259,6 +260,7 @@ export function App() {
 
       <main>
         <ShellUpdateNotice/>
+        {watch.blocked&&<div className="catalogue-status" role="alert" data-watch-storage-blocked=""><div>{watch.status==="conflict"?"Watchlist berubah di penyimpanan. Muat ulang sebelum mengedit.":"Watchlist tidak valid; data lama tidak ditimpa."}</div><div className="tool-actions"><button type="button" className="tbtn" id="watch-storage-reload" onClick={()=>{watch.reload();setConfirmWatchReset(false);}}>Muat ulang watchlist</button>{watch.status==="corrupt"&&<><button type="button" className="tbtn" id="watch-reset-request" onClick={()=>setConfirmWatchReset(v=>!v)}>Hapus data watchlist rusak</button>{confirmWatchReset&&<button type="button" className="tbtn" id="watch-reset-confirm" onClick={()=>{if(watch.clear())setConfirmWatchReset(false);}}>Konfirmasi hapus permanen</button>}</>}</div></div>}
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
         {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null} catalogueReady={usable} onPlan={p=>{setPendingPlan(p);setTab("rekomendasi");}}/>:<>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
@@ -275,10 +277,10 @@ export function App() {
             <button className="tbtn" onClick={() => void reload({ force: true })}>Segarkan</button>
           </div>
         )}
-        {!usable && (profile.profile||watch.list.length>0||!profile.persisted||!watch.persisted) && <details className="local-data-controls"><summary>Kelola data lokal</summary><p>Profil dan watchlist dapat dihapus tanpa katalog atau koneksi.</p><div className="tool-actions">{profile.profile&&<button type="button" className="tbtn" onClick={profile.clear}>Hapus profil</button>}{watch.list.length>0&&<button type="button" className="tbtn" onClick={watch.clear}>Hapus watchlist</button>}</div>{(!profile.persisted||!watch.persisted)&&<p role="status">Penyimpanan diblokir; perubahan penyimpanan belum dapat dipastikan.</p>}</details>}
+        {!usable && (profile.profile||watch.list.length>0||!profile.persisted||!watch.persisted) && <details className="local-data-controls"><summary>Kelola data lokal</summary><p>Profil dan watchlist dapat dihapus tanpa katalog atau koneksi.</p><div className="tool-actions">{profile.profile&&<button type="button" className="tbtn" onClick={profile.clear}>Hapus profil</button>}{watch.list.length>0&&<button type="button" className="tbtn" disabled={watch.blocked} onClick={watch.clear}>Hapus watchlist</button>}</div>{(!profile.persisted||!watch.persisted)&&<p role="status">Penyimpanan diblokir; perubahan penyimpanan belum dapat dipastikan.</p>}</details>}
         {load.kind === "ok" && isUsableAge(load.at, now) && (
           <SelectionContext.Provider value={{compare,setCompare,watch,snapshotAt:load.at}}>
-            <CheckoutContext.Provider value={checkoutBlock}>
+            <CheckoutContext.Provider value={{block:checkoutBlock,at:load.at}}>
             {!online && <div className="catalogue-status" role="status" data-offline-status=""><TriangleAlert size={16} aria-hidden/><span>Offline · katalog tersimpan untuk analisis. Pembelian dinonaktifkan.</span></div>}
             {online && checkoutBlock && <div className="catalogue-status" role="status"><TriangleAlert size={16} aria-hidden/><span>Harga perlu diperbarui sebelum membeli.</span></div>}
             {!load.refreshing && now - load.at > STALE_WARN_MS && (

@@ -23,6 +23,6 @@ export function PackageActions({item}:{item:IbpItem}) {
     <button type="button" className="tbtn sm" data-direct-compare={item.code} aria-label={`Bandingkan ${item.name}`} aria-pressed={selected}
       disabled={!selected&&compare.length>=MAX_COMPARE} onClick={()=>setCompare(prev=>toggleComparison(prev,item.code))}>{selected?"Dipilih":"Bandingkan"}</button>
     <button type="button" className="tbtn sm" data-direct-watch={item.code} aria-label={`Pantau ${item.name}`} aria-pressed={saved}
-      disabled={!saved&&(!canWatch||watch.list.length>=MAX_WATCH)} onClick={()=>saved?watch.remove(item.code):watch.add(item,snapshotAt)}>{saved?"Dipantau":"Pantau"}</button>
+      disabled={watch.blocked||(!saved&&(!canWatch||watch.list.length>=MAX_WATCH))} onClick={()=>saved?watch.remove(item.code):watch.add(item,snapshotAt)}>{saved?"Dipantau":"Pantau"}</button>
   </div>;
 }

@@ -18,11 +18,11 @@ function run(label,args,cwd=scratch,timeout=120000){
 try{
   const manifest=JSON.parse(readFileSync(join(root,"package.json"),"utf8"));
   // Candidate only: tar v8 is a major API change; do not modify checkout manifest/lockfile.
-  manifest.overrides={...manifest.overrides,"@capacitor/cli":{...manifest.overrides?.["@capacitor/cli"],tar:"8.0.0"}};
+  manifest.overrides={...manifest.overrides,"@capacitor/cli":{...manifest.overrides?.["@capacitor/cli"],tar:"8.0.5"}};
   writeFileSync(join(scratch,"package.json"),JSON.stringify(manifest,null,2)+"\n");
   cpSync(join(root,"package-lock.json"),join(scratch,"package-lock.json"));
   if(existsSync(join(root,".npmrc")))cpSync(join(root,".npmrc"),join(scratch,".npmrc"));
-  run("registry-metadata",["npm","view","tar@8.0.0","version","engines","dist.integrity","--json"]);
+  run("registry-metadata",["npm","view","tar@8.0.5","version","engines","dist.integrity","--json"]);
   run("lock-resolution",["npm","install","--package-lock-only","--ignore-scripts","--no-audit","--no-fund"]);
   cpSync(join(scratch,"package.json"),join(output,"candidate-package.json"));
   cpSync(join(scratch,"package-lock.json"),join(output,"candidate-package-lock.json"));
@@ -30,6 +30,9 @@ try{
   run("dependency-tree",["npm","ls","tar","--all","--json"]);
   // Confirm the CLI resolves the candidate tar from its own module path.
   run("cli-extract-api",["node","-e","const {createRequire}=require('node:module');const r=createRequire(require.resolve('@capacitor/cli/package.json'));if(typeof r('tar').extract!=='function')process.exit(1);console.log(r.resolve('tar'));"]);
+  const resolved=JSON.parse(readFileSync(join(scratch,"package-lock.json"),"utf8"));
+  const tarPackages=Object.entries(resolved.packages).filter(([p])=>p.endsWith("/node_modules/tar")||p==="node_modules/tar");
+  assert.ok(tarPackages.length>0&&tarPackages.every(([,p])=>p.version==="8.0.5"),"Unexpected tar resolution");
   run("candidate-audit",["npm","audit","--audit-level=high"]);
   // Use only synthetic web assets and fresh template; never mutate existing native project.
   mkdirSync(join(scratch,"dist"),{recursive:true});
@@ -46,7 +49,10 @@ try{
   cpSync(join(root,"capacitor.config.ts"),join(scratch,"capacitor.config.ts"));
   for(const dir of ["src","public","scripts"])cpSync(join(root,dir),join(scratch,dir),{recursive:true});
   for(const file of ["index.html","vite.config.ts","tsconfig.json"])cpSync(join(root,file),join(scratch,file));
+  run("candidate-unit",["npm","test"]);
   run("candidate-build",["npm","run","build"]);
+  run("candidate-dist",["npm","run","verify:dist"]);
+  run("candidate-browser",["npm","run","test:browser"],scratch,150000);
   run("candidate-project-sync",["npx","--no-install","cap","sync","android"]);
   run("candidate-android-compile",["./gradlew",":app:assembleDebug",":app:assembleDebugAndroidTest","--no-daemon"],join(scratch,"android"),240000);
   writeFileSync(join(output,"result.json"),JSON.stringify({status:"pass",steps},null,2));

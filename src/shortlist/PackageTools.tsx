@@ -46,7 +46,7 @@ function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]
           <div><strong>{i.name}</strong><small>{i.operator} · {money(comparisonMetrics(i).price)} · {i.available ? "Tersedia" : "Tidak tersedia"} · {i.code}</small></div>
           <div className="tool-actions">
             <button type="button" className="tbtn" data-compare-code={i.code} aria-pressed={compare.includes(i.code)} disabled={!compare.includes(i.code) && compare.length >= MAX_COMPARE} onClick={() => toggle(i.code)}>{compare.includes(i.code) ? "Dipilih" : "Bandingkan"}</button>
-            <button type="button" className="tbtn" data-watch-code={i.code} aria-pressed={saved.has(i.code)} disabled={!saved.has(i.code) && (!watchable(i)||watch.list.length >= MAX_WATCH)} onClick={() => saved.has(i.code) ? watch.remove(i.code) : watch.add(i, at)}>{saved.has(i.code) ? "Disimpan" : "Pantau"}</button>
+            <button type="button" className="tbtn" data-watch-code={i.code} aria-pressed={saved.has(i.code)} disabled={watch.blocked||(!saved.has(i.code) && (!watchable(i)||watch.list.length >= MAX_WATCH))} onClick={() => saved.has(i.code) ? watch.remove(i.code) : watch.add(i, at)}>{saved.has(i.code) ? "Disimpan" : "Pantau"}</button>
           </div>
         </div>)}
       </div>}
@@ -69,9 +69,9 @@ function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]
           </table>
         </div>}
       <p className="planner-muted">Metrik dihitung dari kuota dan masa aktif terstruktur; tanda — berarti tidak diketahui atau tidak dapat dihitung. Kuota khusus, FUP dan pembatasan operator mungkin berlaku.</p>
-      <div className="bar"><h2 className="h2">Watchlist ({watch.list.length}/{MAX_WATCH})</h2>{watch.list.length > 0 && <button type="button" className="tbtn" onClick={watch.clear}>Hapus semua</button>}</div>
+      <div className="bar"><h2 className="h2">Watchlist ({watch.list.length}/{MAX_WATCH})</h2>{watch.list.length > 0 && <button type="button" className="tbtn" disabled={watch.blocked} onClick={watch.clear}>Hapus semua</button>}</div>
       <p className="planner-muted">Disimpan hanya di perangkat ini sampai dihapus. Harga awal, terakhir dan maksimal 24 perubahan harga/status berasal dari snapshot katalog yang diterima aplikasi. Riwayat bukan pemantauan kontinu atau harga pasar historis lengkap. Tidak ada pemantauan saat aplikasi ditutup atau notifikasi latar belakang.</p>
-      {!watch.persisted && <p role="status" className="planner-muted">Penyimpanan lokal tidak tersedia; watchlist hanya bertahan selama sesi ini.</p>}
+      {watch.status==="session" && <p role="status" className="planner-muted">Penyimpanan lokal tidak tersedia; watchlist hanya bertahan selama sesi ini.</p>}
       {watch.list.length === 0 ? <p className="planner-muted">Belum ada paket dipantau.</p> : <div className="planner-results">
         {watch.list.map(w => {
           const item = index.get(w.code);
@@ -94,7 +94,7 @@ function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]
             <p className="planner-muted">Awal: {formatDateTime(w.first.at)} · Diperiksa: {formatDateTime(w.checkedAt)}</p>
             <div className="tool-actions">
               <button type="button" className="tbtn" disabled={!compare.includes(w.code) && compare.length >= MAX_COMPARE} onClick={() => toggle(w.code)}>{compare.includes(w.code) ? "Dipilih" : "Bandingkan"}</button>
-              <button type="button" className="tbtn" aria-label={`Hapus ${w.code} dari watchlist`} onClick={() => watch.remove(w.code)}>Hapus</button>
+              <button type="button" className="tbtn" aria-label={`Hapus ${w.code} dari watchlist`} disabled={watch.blocked} onClick={() => watch.remove(w.code)}>Hapus</button>
               {item && stats.latest!=="identity" && <BuyButton item={item} small/>}
             </div>
           </article>;

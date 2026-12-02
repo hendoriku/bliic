@@ -62,6 +62,20 @@ function validWatch(v: unknown): v is Watch {
     (o.last === null || (validObservation(o.last) && o.last.at >= o.first.at && o.last.at <= o.checkedAt)) &&
     (o.history===undefined||validHistory(o.history,o.first.at,o.checkedAt));
 }
+export function parseStoredWatchlist(raw:string|null):Watch[]|null{
+  if(raw===null)return [];
+  if(!raw||raw.length>128000)return null;
+  try{
+    const data:unknown=JSON.parse(raw);
+    if(!Array.isArray(data)||data.length>MAX_WATCH)return null;
+    const seen=new Set<string>();
+    for(const w of data){
+      if(!validWatch(w)||seen.has(w.code))return null;
+      seen.add(w.code);
+    }
+    return data as Watch[];
+  }catch{return null;}
+}
 export function decodeWatchlist(raw: string | null): Watch[] {
   if (!raw || raw.length > 128000) return [];
   try {

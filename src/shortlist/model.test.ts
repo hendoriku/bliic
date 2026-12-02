@@ -76,3 +76,9 @@ test("invalid or unordered history is rejected",()=>{
  const w=addWatch([],item(),100)[0];
  assert.deepEqual(decodeWatchlist(JSON.stringify([{...w,history:[{at:101,status:"priced",price:1,available:true}]}])),[]);
 });
+
+import {parseStoredWatchlist} from "./model.ts";
+test("strict persisted watchlist rejects entire malformed payload instead of salvaging and overwriting",()=>{
+ const w=addWatch([],item(),100);assert.deepEqual(parseStoredWatchlist(null),[]);assert.deepEqual(parseStoredWatchlist(JSON.stringify(w)),w);
+ for(const raw of ["","{bad",JSON.stringify([null,...w]),JSON.stringify([...w,...w]),JSON.stringify(Array.from({length:MAX_WATCH+1},(_,i)=>({...w[0],code:String(i)})))])assert.equal(parseStoredWatchlist(raw),null);
+});

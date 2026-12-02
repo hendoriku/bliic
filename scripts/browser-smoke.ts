@@ -214,6 +214,14 @@ try {
   await check("watchlist survives reload", "document.querySelectorAll('[data-watched]').length === 1");
   await evaluate("document.querySelector('[data-watched] button[aria-label]').click(); true");
   await check("watchlist removal", "document.querySelectorAll('[data-watched]').length === 0 && localStorage.getItem('bliic:watchlist:v1') === null");
+  await evaluate("(() => {const k='bliic:watchlist:v1',v='{\"unknown\":true}';localStorage.setItem(k,v);window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:v,storageArea:localStorage}));return true;})()");
+  await check("watchlist external change blocks edits","!!document.querySelector('[data-watch-storage-blocked]') && document.querySelector('[data-direct-watch]')?.disabled");
+  await evaluate("document.querySelector('#watch-storage-reload').click();true");
+  await check("corrupt watchlist is preserved before explicit reset","!!document.querySelector('#watch-reset-request') && JSON.parse(localStorage.getItem('bliic:watchlist:v1')).unknown===true");
+  await evaluate("document.querySelector('#watch-reset-request').click();true");
+  await check("watchlist reset requires confirmation","!!document.querySelector('#watch-reset-confirm') && localStorage.getItem('bliic:watchlist:v1')!==null");
+  await evaluate("document.querySelector('#watch-reset-confirm').click();true");
+  await check("explicit watchlist reset recovers","!document.querySelector('[data-watch-storage-blocked]') && localStorage.getItem('bliic:watchlist:v1')===null");
   await evaluate("document.querySelector('.package-tools summary').click(); true");
   await check("catalogue direct actions visible", "!!document.querySelector('.ptable [data-direct-compare]') && !!document.querySelector('.ptable [data-direct-watch]')");
   const chosenCode=await evaluate("document.querySelector('.ptable [data-direct-compare]').dataset.directCompare");
