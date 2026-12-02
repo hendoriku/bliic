@@ -38,3 +38,35 @@ test("backup roundtrip strict schema, malformed or oversized input rejected",()=
 test("storage conflict detection includes deletion and replacement",()=>{
   assert.equal(storageChanged("old","new"),true);assert.equal(storageChanged("old",null),true);assert.equal(storageChanged(null,"new"),true);assert.equal(storageChanged("old","old"),false);assert.equal(storageChanged(undefined,null),false);
 });
+
+import {savePersonalProfile,removePersonalProfile,profilesOf,scopedLedger,householdBudget,DEFAULT_PROFILE} from "./model.ts";
+test("v1 legacy entries remain personal on explicit profile creation",()=>{
+ const v2=savePersonalProfile(ledger,{id:"home",name:"Modem",monthlyBudget:50000})!;
+ assert.equal(v2.version,2);assert.deepEqual(scopedLedger(v2,DEFAULT_PROFILE).entries,ledger.entries);
+ assert.deepEqual(scopedLedger(v2,"home").entries,[]);
+ assert.deepEqual(decodeLedger(JSON.stringify(v2),today),v2);
+ assert.equal(householdBudget(v2,100000),150000);assert.equal(householdBudget(v2,null),null);
+});
+test("profile scopes isolate expenses, edits and reading updates preserve metadata",()=>{
+ const v2=savePersonalProfile(ledger,{id:"home",name:"Modem",monthlyBudget:0})!;
+ const next=addEntry(v2,{...entry,id:"h",profileId:"home",price:20000},today)!;
+ assert.equal(expenseSummary(scopedLedger(next,"home"),"2026-11",0).remaining,-20000);
+ assert.equal(expenseSummary(scopedLedger(next,DEFAULT_PROFILE),"2026-11",null).total,60000);
+ assert.equal(expenseSummary(scopedLedger(next,"all"),"2026-11",null).total,80000);
+ const read=addReading(next,"h",{day:today,remainingGb:10},today)!;
+ assert.equal(profilesOf(read)[1].name,"Modem");assert.equal(read.entries[0].profileId,"home");
+ assert.equal(removePersonalProfile(next,"home"),null);assert.equal(removePersonalProfile(v2,"home")?.version,2);
+});
+test("v2 rejects orphan entries, reserved IDs, duplicate profiles and unsupported schema",()=>{
+ const p={id:"home",name:"Home",monthlyBudget:null};
+ for(const o of [{version:2,entries:[{...entry,profileId:"missing"}],profiles:[p]},{version:2,entries:[],profiles:[p,p]},{version:2,entries:[],profiles:[{...p,id:"personal"}]},{version:1,entries:[{...entry,profileId:"home"}]},{version:3,entries:[]}])assert.equal(decodeLedger(JSON.stringify(o),today),null);
+ assert.equal(addEntry(ledger,{...entry,id:"b",profileId:"home"},today),null);
+ assert.equal(savePersonalProfile(ledger,{...p,monthlyBudget:-1}),null);
+});
+test("profile limit, edit and backup retain independent budgets",()=>{
+ let l=ledger;
+ for(let i=0;i<7;i++)l=savePersonalProfile(l,{id:"p"+i,name:"P"+i,monthlyBudget:10000})!;
+ assert.equal(profilesOf(l).length,8);assert.equal(savePersonalProfile(l,{id:"extra",name:"X",monthlyBudget:null}),null);
+ l=savePersonalProfile(l,{id:"p0",name:"Edited",monthlyBudget:0})!;
+ assert.equal(profilesOf(l)[1].name,"Edited");assert.deepEqual(importLedger(exportLedger(l),today),l);
+});

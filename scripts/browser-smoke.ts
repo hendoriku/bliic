@@ -225,6 +225,8 @@ try {
   await check("direct watch from catalogue", "JSON.parse(localStorage.getItem('bliic:watchlist:v1')).length===1 && document.querySelector('.ptable [data-direct-watch]').getAttribute('aria-pressed')==='true'");
   await evaluate("document.querySelector('.package-tools summary').click(); true");
   await check("shared watchlist visible", "document.querySelectorAll('[data-watched]').length===1");
+  await evaluate("document.querySelector('.watch-history summary').click();true");
+  await check("watch history records observed baseline only","document.querySelectorAll('[data-price-event]').length===1 && document.querySelector('[data-price-event]').dataset.priceEvent==='priced' && document.querySelector('[data-history-min]').dataset.historyMin===document.querySelector('[data-history-max]').dataset.historyMax");
   await evaluate("document.querySelector('#tab-rekomendasi').click(); true");
   await evaluate("document.querySelector('.profile-dashboard summary').click(); true");
   await check("profile explicitly opt-in", "!!document.querySelector('#save-profile') && localStorage.getItem('bliic:usage-profile:v1')===null && !document.querySelector('[data-profile-dashboard]')");
@@ -284,6 +286,17 @@ try {
   await evaluate("(() => {const e=document.querySelector('#ledger-import-text');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,"+JSON.stringify(ledgerBackup)+");e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()");
   await evaluate("document.querySelector('#ledger-replace-confirm').click();document.querySelector('#ledger-import').click();true");
   await check("valid backup restored offline","document.querySelector('[data-personal-expense]')?.dataset.personalExpense==='60000' && JSON.parse(localStorage.getItem('bliic:personal-ledger:v1')).entries.length===1");
+  await evaluate("document.querySelector('#personal-new-profile').click();true");
+  await check("additional profile form mounted","!!document.querySelector('#personal-save-profile')");
+  await evaluate("(() => {const f=document.querySelector('#personal-save-profile').closest('form');f.elements.label.value='Modem';f.elements.monthlyBudget.value='50000';f.requestSubmit();return true;})()");
+  await check("v2 migration preserves legacy personal data","JSON.parse(localStorage.getItem('bliic:personal-ledger:v1')).version===2 && document.querySelector('[data-personal-expense]').dataset.personalExpense==='0' && document.querySelector('#personal-profile').selectedOptions[0].text==='Modem'");
+  await evaluate("document.querySelector('#personal-add').click();true");
+  await evaluate("(() => {const f=document.querySelector('.personal-form');const d=new Date();d.setDate(d.getDate()+30);const expiry=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');f.elements.name.value='Modem test';f.elements.operator.value='XL';f.elements.price.value='20000';f.elements.expiry.value=expiry;f.requestSubmit();return true;})()");
+  await check("profile expense isolated and nonempty removal blocked","document.querySelector('[data-personal-expense]').dataset.personalExpense==='20000' && document.querySelector('#personal-remove-profile').disabled");
+  await evaluate("(() => {const s=document.querySelector('#personal-profile');s.value='personal';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("legacy profile keeps original expenses","document.querySelector('[data-personal-expense]').dataset.personalExpense==='60000'");
+  await evaluate("(() => {const s=document.querySelector('#personal-profile');s.value='all';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("household view sums spend without assigning purchases","document.querySelector('[data-personal-expense]').dataset.personalExpense==='80000' && document.querySelector('#personal-add').disabled && document.querySelectorAll('[data-personal-entry]').length===2");
   await evaluate("(() => {const k='bliic:personal-ledger:v1',v=JSON.stringify({version:1,entries:[]});localStorage.setItem(k,v);window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:v,storageArea:localStorage}));return true;})()");
   await check("external ledger change blocks stale editing","!!document.querySelector('[data-ledger-conflict]') && document.querySelector('#personal-add').disabled");
   await evaluate("document.querySelector('#ledger-reload').click();true");
@@ -293,7 +306,9 @@ try {
   shellOffline=false;
   await send("Page.navigate",{url:origin+"/?smoke=online#katalog"});
   await check("catalogue recovers after expired offline snapshot","location.search==='?smoke=online' && document.querySelector('.count')?.textContent.includes('24 paket') && !!document.querySelector('a[data-buy-link]')");
-  await evaluate("document.querySelector('#tab-rekomendasi').click();document.querySelector('.advanced-economics summary').click();true");
+  await evaluate("document.querySelector('#tab-rekomendasi').click();true");
+  await check("advanced economics panel mounted","!!document.querySelector('.advanced-economics summary')");
+  await evaluate("document.querySelector('.advanced-economics summary').click();true");
   await check("Pareto frontier from existing catalogue","Number(document.querySelector('[data-pareto-count]')?.dataset.paretoCount)>0 && !!document.querySelector('[data-pareto-code]')");
   await evaluate("(() => {const a=document.querySelector('#economic-a');a.value=a.options[1].value;a.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
   await evaluate("(() => {const b=document.querySelector('#economic-b');b.value=b.options[1].value;b.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");

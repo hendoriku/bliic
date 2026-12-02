@@ -8,7 +8,10 @@ export interface Observation {
   price: number;
   available: boolean;
 }
+export const MAX_HISTORY=24;
+export type HistoryPoint={at:number;status:"priced";price:number;available:boolean}|{at:number;status:"missing"|"unpriced"|"identity"|"unknown"};
 export interface Watch {
+  history?:HistoryPoint[];
   code: string;
   name: string;
   operator: string;
@@ -24,15 +27,43 @@ const validObservation = (v: unknown): v is Observation => {
   const o = v as Partial<Observation>;
   return validTime(o.at) && finitePrice(o.price) && typeof o.available === "boolean";
 };
+function validHistory(v:unknown,first:number,last:number):v is HistoryPoint[]{
+  if(!Array.isArray(v)||v.length===0||v.length>MAX_HISTORY)return false;
+  let previous=-1;
+  for(const p of v){
+    if(!p||typeof p!=="object"||!validTime(p.at)||p.at<first||p.at>last||p.at<=previous)return false;
+    if(p.status==="priced"){if(!finitePrice(p.price)||typeof p.available!=="boolean")return false;}
+    else if(!["missing","unpriced","identity","unknown"].includes(p.status))return false;
+    previous=p.at;
+  }
+  return true;
+}
+function priced(o:Observation):HistoryPoint{return {...o,status:"priced"};}
+export function historyOf(w:Watch):HistoryPoint[]{
+  if(w.history)return w.history;
+  const result:HistoryPoint[]=[priced(w.first)];
+  if(w.last&&w.last.at>w.first.at)result.push(priced(w.last));
+  if(!w.last&&w.checkedAt>w.first.at)result.push({at:w.checkedAt,status:"unknown"});
+  return result;
+}
+export function historyStats(w:Watch){
+  const points=historyOf(w);
+  const prices=[w.first.price,...points.flatMap(p=>p.status==="priced"?[p.price]:[]),...(w.last?[w.last.price]:[])];
+  return {min:Math.min(...prices),max:Math.max(...prices),points,latest:points.at(-1)!.status};
+}
+function samePoint(a:HistoryPoint,b:HistoryPoint):boolean{
+  return a.status===b.status&&(a.status!=="priced"||(b.status==="priced"&&a.price===b.price&&a.available===b.available));
+}
 function validWatch(v: unknown): v is Watch {
   if (!v || typeof v !== "object") return false;
   const o = v as Partial<Watch>;
   return validText(o.code, 256) && validText(o.name, 512) && validText(o.operator, 128) &&
     validObservation(o.first) && validTime(o.checkedAt) && o.checkedAt >= o.first.at &&
-    (o.last === null || (validObservation(o.last) && o.last.at >= o.first.at && o.last.at <= o.checkedAt));
+    (o.last === null || (validObservation(o.last) && o.last.at >= o.first.at && o.last.at <= o.checkedAt)) &&
+    (o.history===undefined||validHistory(o.history,o.first.at,o.checkedAt));
 }
 export function decodeWatchlist(raw: string | null): Watch[] {
-  if (!raw || raw.length > 64000) return [];
+  if (!raw || raw.length > 128000) return [];
   try {
     const data: unknown = JSON.parse(raw);
     if (!Array.isArray(data)) return [];
@@ -44,6 +75,7 @@ export function decodeWatchlist(raw: string | null): Watch[] {
     }).slice(0, MAX_WATCH);
   } catch { return []; }
 }
+export function watchable(item:IbpItem):boolean{return item.priceType==='fixed'&&item.currency==='IDR'&&finitePrice(item.price)&&validText(item.code,256);}
 function observation(item: IbpItem, at: number): Observation | null {
   return validTime(at) && item.priceType === "fixed" && item.currency === "IDR" &&
     finitePrice(item.price) && typeof item.available === "boolean"
@@ -54,7 +86,7 @@ export function addWatch(list: Watch[], item: IbpItem, at: number): Watch[] {
   const first = observation(item, at);
   if (!first || !validText(item.code, 256)) return list;
   const entry: Watch = { code: item.code, name: (item.name || item.code).slice(0, 512),
-    operator: (item.operator || "-").slice(0, 128), first, last: first, checkedAt: at };
+    operator: (item.operator || "-").slice(0, 128), first, last: first, checkedAt: at, history:[priced(first)] };
   return [...list, entry];
 }
 /** Only accept a newer confirmed complete snapshot; missing is distinct from out of stock. */
@@ -65,9 +97,13 @@ export function observeWatchlist(list: Watch[], items: readonly IbpItem[], at: n
   const next = list.map(w => {
     if (at <= w.checkedAt) return w;
     const item = index.get(w.code);
-    const last = item ? observation(item, at) : null;
+    const identityMatches=item&&(item.name||item.code).slice(0,512)===w.name&&(item.operator||"-").slice(0,128)===w.operator;
+    const last = identityMatches&&item ? observation(item, at) : null;
+    const point:HistoryPoint=last?priced(last):{at,status:!item?"missing":!identityMatches?"identity":"unpriced"};
+    const previous=historyOf(w);
+    const history=samePoint(previous.at(-1)!,point)?previous:[...previous,point].slice(-MAX_HISTORY);
     changed = true;
-    return { ...w, last, checkedAt: at };
+    return { ...w, last, checkedAt: at, history };
   });
   return changed ? next : list;
 }

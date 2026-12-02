@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LedgerBackup } from "./LedgerBackup.tsx";
-import { historicalEconomics } from "./model.ts";
+import { historicalEconomics, profilesOf, scopedLedger, householdBudget, entryProfile, savePersonalProfile, removePersonalProfile, DEFAULT_PROFILE, MAX_PROFILES } from "./model.ts";
 import { gb,rupiah,rupiahPrecise } from "../format.ts";
 import { addEntry,addReading,closeEntry,expenseSummary,finalEconomics,forecast,localDay,MAX_PACKAGES,MAX_READINGS,packageStatus,type Entry } from "./model.ts";
 import type { useLedger } from "./useLedger.ts";
@@ -11,28 +11,52 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
   const [addOpen,setAddOpen]=useState(false);
   const [confirmClear,setConfirmClear]=useState(false);
   const [error,setError]=useState("");
-  const totals=expenseSummary(store.ledger,month,budget);
-  const history=historicalEconomics(store.ledger,month);
-  const active=store.ledger.entries.filter(e=>packageStatus(e,today)==="active");
-  const sorted=[...store.ledger.entries].sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
+  const [selected,setSelected]=useState(DEFAULT_PROFILE);
+  const [profileForm,setProfileForm]=useState(false);
+  const [editProfile,setEditProfile]=useState(false);
+  const [deleteProfile,setDeleteProfile]=useState(false);
+  const profiles=profilesOf(store.ledger,budget);
+  const scope=selected==="all"||profiles.some(p=>p.id===selected)?selected:DEFAULT_PROFILE;
+  const selectedProfile=profiles.find(p=>p.id===scope);
+  const scoped=scopedLedger(store.ledger,scope);
+  const scopedBudget=scope==="all"?householdBudget(store.ledger,budget):selectedProfile?.monthlyBudget??null;
+  const totals=expenseSummary(scoped,month,scopedBudget);
+  const history=historicalEconomics(scoped,month);
+  const active=scoped.entries.filter(e=>packageStatus(e,today)==="active");
+  const canWrite=store.status!=="corrupt"&&store.status!=="conflict";
+  const sorted=[...scoped.entries].sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
   return <section className="personal-dashboard">
     <h2 className="h2">Internet Saya</h2>
-    <p className="planner-muted">Catatan manual untuk satu perangkat/profil. Tidak membaca konsumsi perangkat, tidak mengakses akun operator, dan bukan bukti transaksi Babelii. Data hanya tersimpan di perangkat ini.</p>
+    <p className="planner-muted">Catatan manual untuk kebutuhan pribadi, keluarga atau perangkat yang Anda beri label sendiri. Tidak membaca konsumsi perangkat, tidak mengakses akun operator, dan bukan bukti transaksi Babelii. Data hanya tersimpan di perangkat ini.</p>
     {store.status==="corrupt"&&<p role="alert">Catatan tersimpan tidak valid. Data lama tidak ditimpa. Hapus catatan secara eksplisit untuk mulai kembali.</p>}
     {store.status==="conflict"&&<div role="alert" className="catalogue-status" data-ledger-conflict="">Catatan di penyimpanan berubah atau belum dibaca. Untuk menghindari menimpa data, muat ulang catatan sebelum mengedit. Perubahan sesi yang belum disimpan akan hilang.<button type="button" className="tbtn" id="ledger-reload" onClick={()=>{store.reload();setAddOpen(false);setConfirmClear(false);setError("");}}>Muat ulang catatan</button></div>}
     {store.status==="session"&&<p role="status">Penyimpanan lokal tidak dapat dipastikan. Catatan sesi dapat hilang setelah aplikasi ditutup; penghapusan data lama mungkin belum berhasil.</p>}
+    <div className="personal-profile-controls">
+      <label>Profil pengeluaran<select id="personal-profile" value={scope} onChange={e=>{setSelected(e.target.value);setAddOpen(false);setProfileForm(false);setDeleteProfile(false);setError("");}}>{profiles.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}<option value="all">Semua profil</option></select></label>
+      <div className="tool-actions">
+        <button id="personal-new-profile" className="tbtn" type="button" disabled={!canWrite||profiles.length>=MAX_PROFILES} onClick={()=>{setEditProfile(false);setProfileForm(v=>!v);setDeleteProfile(false);setAddOpen(false);}}>Tambah profil</button>
+        {selectedProfile&&scope!==DEFAULT_PROFILE&&<><button id="personal-edit-profile" className="tbtn" type="button" disabled={!canWrite} onClick={()=>{setEditProfile(true);setProfileForm(true);setDeleteProfile(false);setAddOpen(false);}}>Ubah profil</button><button id="personal-remove-profile" className="tbtn" type="button" disabled={!canWrite||scoped.entries.length>0} onClick={()=>{setDeleteProfile(v=>!v);setProfileForm(false);}}>Hapus profil kosong</button></>}
+      </div>
+      {deleteProfile&&<div className="tool-actions"><span>Hapus profil kosong ini?</span><button id="personal-confirm-profile-remove" className="tbtn" type="button" onClick={()=>{const next=removePersonalProfile(store.ledger,scope);if(next&&store.save(next)){setSelected(DEFAULT_PROFILE);setDeleteProfile(false);}else setError("Profil tidak dapat dihapus.");}}>Konfirmasi hapus profil</button><button type="button" className="tbtn" onClick={()=>setDeleteProfile(false)}>Batal</button></div>}
+      {profileForm&&<form className="form" key={editProfile?scope:"new"} onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const id=editProfile?scope:crypto.randomUUID();const next=savePersonalProfile(store.ledger,{id,name:String(d.get("label")??""),monthlyBudget:nullable(d.get("monthlyBudget"))});if(!next||!store.save(next)){setError("Profil tidak dapat disimpan.");return;}setSelected(id);setProfileForm(false);setError("");}}>
+        <label>Label profil (tanpa nomor telepon)<input name="label" required maxLength={64} defaultValue={editProfile?selectedProfile?.name:""}/></label>
+        <label>Anggaran kalender bulanan (Rp, opsional)<input name="monthlyBudget" type="number" min="0" max="1000000000" step="1" defaultValue={editProfile?selectedProfile?.monthlyBudget??"":""}/></label>
+        <button id="personal-save-profile" type="submit" className="tbtn">Simpan profil</button><button type="button" className="tbtn" onClick={()=>setProfileForm(false)}>Batal</button>
+      </form>}
+      <p className="planner-muted">Pribadi memakai acuan anggaran profil rekomendasi 30 hari, bila tersedia. Profil tambahan memakai anggaran bulan kalender. Total anggaran semua profil hanya ditampilkan jika seluruhnya diketahui. Batas {MAX_PROFILES} profil dan {MAX_PACKAGES} catatan gabungan.</p>
+    </div>
     <label className="personal-month">Bulan pembelian<input id="personal-month" type="month" value={month} onChange={e=>{if(/^\d{4}-\d{2}$/.test(e.target.value))setMonth(e.target.value);}}/></label>
     <div className="personal-metrics">
       <div><small>Pengeluaran tercatat</small><strong data-personal-expense={totals.total}>{rupiah(totals.total)}</strong><span>{totals.count} pembelian</span></div>
       <div><small>Paket aktif tercatat</small><strong data-personal-active={active.length}>{active.length}</strong><span>Tidak menjumlahkan kuota lintas paket</span></div>
-      {budget!==null&&<div><small>{totals.remaining!<0?"Melampaui anggaran profil":"Sisa anggaran profil"}</small><strong>{rupiah(Math.abs(totals.remaining!))}</strong><span>Anggaran profil 30 hari sebagai acuan bulan kalender, bukan periode identik.</span></div>}
+      {scopedBudget!==null&&<div><small>{totals.remaining!<0?"Melampaui anggaran profil":"Sisa anggaran profil"}</small><strong>{rupiah(Math.abs(totals.remaining!))}</strong><span>{scope===DEFAULT_PROFILE?"Acuan 30 hari, bukan periode kalender identik.":scope==="all"?"Gabungan anggaran; acuan Pribadi 30 hari tidak identik dengan bulan kalender.":"Anggaran bulan kalender."}</span></div>}
     </div>
     <details className="cost-planner personal-history"><summary>Efisiensi historis bulan pembelian</summary><div className="planner-body"><p className="planner-muted">Hanya paket dengan kuota awal dan akhir terkonfirmasi; biaya tertimbang = jumlah biaya / jumlah konsumsi tercatat. Bukan rerata harga per paket.</p><dl className="planner-metrics"><div><dt>Cakupan data</dt><dd data-history-known={history.known}>{history.known}/{history.count} paket</dd></div><div><dt>Konsumsi terkonfirmasi</dt><dd>{history.known?gb(history.used):"—"}</dd></div><div><dt>Biaya tertimbang per GB</dt><dd data-history-cost={history.weightedCost??undefined}>{history.weightedCost===null?"—":rupiahPrecise(history.weightedCost)}</dd></div><div><dt>Utilisasi kuota</dt><dd>{history.utilization===null?"—":(history.utilization*100).toFixed(1)+"%"}</dd></div><div><dt>Sisa saat kedaluwarsa</dt><dd>{history.expiryKnown?gb(history.unused):"—"} · {history.expiryKnown} paket terkonfirmasi</dd></div></dl></div></details>
     <LedgerBackup store={store} today={today}/>
-    <div className="bar"><h3 className="h2">Paket &amp; riwayat ({store.ledger.entries.length}/{MAX_PACKAGES})</h3><button type="button" id="personal-add" className="tbtn" aria-expanded={addOpen} disabled={store.status==="corrupt"||store.status==="conflict"||store.ledger.entries.length>=MAX_PACKAGES} onClick={()=>setAddOpen(v=>!v)}>{addOpen?"Batal":"Catat pembelian"}</button></div>
+    <div className="bar"><h3 className="h2">Paket &amp; riwayat ({scoped.entries.length} · {store.ledger.entries.length}/{MAX_PACKAGES} total)</h3><button type="button" id="personal-add" className="tbtn" aria-expanded={addOpen} disabled={!canWrite||scope==="all"||store.ledger.entries.length>=MAX_PACKAGES} onClick={()=>setAddOpen(v=>!v)}>{addOpen?"Batal":"Catat pembelian"}</button></div>
     {addOpen&&<form className="form personal-form" onSubmit={e=>{
       e.preventDefault();const data=new FormData(e.currentTarget);
-      const entry:Entry={id:crypto.randomUUID(),name:String(data.get("name")??""),operator:String(data.get("operator")??""),price:Number(data.get("price")),purchasedOn:String(data.get("purchase")),activatedOn:String(data.get("activation")),expiresOn:String(data.get("expiry")),initialGb:nullable(data.get("quota")),readings:[],closedOn:null,finalGb:null};
+      const entry:Entry={...(store.ledger.version===2?{profileId:scope}:{}),id:crypto.randomUUID(),name:String(data.get("name")??""),operator:String(data.get("operator")??""),price:Number(data.get("price")),purchasedOn:String(data.get("purchase")),activatedOn:String(data.get("activation")),expiresOn:String(data.get("expiry")),initialGb:nullable(data.get("quota")),readings:[],closedOn:null,finalGb:null};
       const next=addEntry(store.ledger,entry,today);
       if(!next||!store.save(next)){setError("Catatan tidak valid atau batas penyimpanan tercapai. Periksa tanggal, harga dan kuota.");return;}
       setError("");setAddOpen(false);
@@ -48,18 +72,18 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
     </form>}
     {error&&<p role="alert">{error}</p>}
     {!sorted.length&&<p className="planner-muted">Belum ada catatan pembelian.</p>}
-    <div className="personal-entries">{sorted.map(entry=><PackageEntry key={entry.id} entry={entry} store={store} today={today}/>)}</div>
-    {(store.ledger.entries.length>0||store.status!=="ready")&&<div className="tool-actions"><button className="tbtn" type="button" id="personal-clear" onClick={()=>setConfirmClear(v=>!v)}>Hapus semua catatan</button>{confirmClear&&<><span>Penghapusan permanen pada perangkat ini.</span><button type="button" className="tbtn" id="personal-confirm-clear" disabled={store.status==="conflict"} onClick={()=>{if(store.clear()){setConfirmClear(false);setAddOpen(false);setError("");}else setError("Muat ulang catatan terlebih dahulu.");}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={()=>setConfirmClear(false)}>Batal</button></>}</div>}
+    <div className="personal-entries">{sorted.map(entry=><PackageEntry key={entry.id} entry={entry} store={store} today={today} profileName={profiles.find(p=>p.id===entryProfile(entry))?.name??"Pribadi"}/>)}</div>
+    {(store.ledger.entries.length>0||store.ledger.version===2||store.status!=="ready")&&<div className="tool-actions"><button className="tbtn" type="button" id="personal-clear" onClick={()=>setConfirmClear(v=>!v)}>Hapus semua catatan</button>{confirmClear&&<><span>Penghapusan permanen seluruh profil tambahan dan catatan pada perangkat ini.</span><button type="button" className="tbtn" id="personal-confirm-clear" disabled={store.status==="conflict"} onClick={()=>{if(store.clear()){setConfirmClear(false);setAddOpen(false);setSelected(DEFAULT_PROFILE);setProfileForm(false);setDeleteProfile(false);setError("");}else setError("Muat ulang catatan terlebih dahulu.");}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={()=>setConfirmClear(false)}>Batal</button></>}</div>}
   </section>;
 }
-function PackageEntry({entry,store,today}:{entry:Entry;store:Store;today:string}){
+function PackageEntry({entry,store,today,profileName}:{entry:Entry;store:Store;today:string;profileName:string}){
   const [mode,setMode]=useState<"reading"|"close"|"delete"|null>(null);
   const [error,setError]=useState("");
   const status=packageStatus(entry,today),prediction=forecast(entry,today),economics=finalEconomics(entry);
   const last=entry.readings.at(-1);
   const done=()=>{setMode(null);setError("");};
   return <article className="planner-result personal-entry" data-personal-entry={entry.id}>
-    <div className="planner-result-top"><span>{entry.operator}</span><strong>{status==="active"?"Aktif":status==="expired"?"Kedaluwarsa (belum ditutup)":"Ditutup"}</strong></div>
+    <div className="planner-result-top"><span>{entry.operator} · {profileName}</span><strong>{status==="active"?"Aktif":status==="expired"?"Kedaluwarsa (belum ditutup)":"Ditutup"}</strong></div>
     <h3>{entry.name}</h3><strong>{rupiah(entry.price)}</strong>
     <p className="planner-muted">Dibeli {entry.purchasedOn} · Aktif {entry.activatedOn} · Tidak aktif mulai {entry.expiresOn}{entry.closedOn?" · Ditutup "+entry.closedOn:""}</p>
     <dl className="planner-metrics">
@@ -81,7 +105,7 @@ function PackageEntry({entry,store,today}:{entry:Entry;store:Store;today:string}
     {mode==="close"&&<form className="form" onSubmit={e=>{e.preventDefault();const d=new FormData(e.currentTarget);const next=closeEntry(store.ledger,entry.id,String(d.get("day")),nullable(d.get("final")),today);if(!next||!store.save(next)){setError("Tanggal penutupan dan kuota akhir tidak konsisten.");return;}done();}}>
       <label>Tanggal berakhir/dihentikan<input name="day" type="date" required min={entry.activatedOn} max={today<entry.expiresOn?today:entry.expiresOn} defaultValue={today<entry.expiresOn?today:entry.expiresOn}/></label><label>Sisa kuota terkonfirmasi pada tanggal tersebut (opsional)<input name="final" type="number" min="0" max="100000" step="any"/></label><button type="submit" className="tbtn" data-save-close="">Konfirmasi tutup</button><p className="planner-muted">Kosongkan sisa akhir jika tidak diketahui. Tidak menganggap kuota terakhir otomatis menjadi kuota terbuang.</p>
     </form>}
-    {mode==="delete"&&<div className="tool-actions"><span>Hapus pembelian dan seluruh pengamatannya?</span><button type="button" className="tbtn" onClick={()=>{if(!store.save({version:1,entries:store.ledger.entries.filter(e=>e.id!==entry.id)}))setError("Tidak dapat menghapus.");else done();}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={done}>Batal</button></div>}
+    {mode==="delete"&&<div className="tool-actions"><span>Hapus pembelian dan seluruh pengamatannya?</span><button type="button" className="tbtn" onClick={()=>{if(!store.save({...store.ledger,entries:store.ledger.entries.filter(e=>e.id!==entry.id)}))setError("Tidak dapat menghapus.");else done();}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={done}>Batal</button></div>}
     {error&&<p role="alert">{error}</p>}
   </article>;
 }

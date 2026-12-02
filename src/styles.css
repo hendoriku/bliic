@@ -389,3 +389,8 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .ledger-backup .check { display:flex; align-items:flex-start; }
 .advanced-economics .comparison-table td { white-space:normal; }
 .personal-dashboard [data-ledger-conflict] { flex-wrap:wrap; }
+
+.personal-profile-controls { display:grid; gap:8px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; }
+.personal-profile-controls>label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+.watch-history summary { cursor:pointer; color:var(--brand); font-size:13px; }
+.watch-history .planner-metrics { margin-top:8px; }

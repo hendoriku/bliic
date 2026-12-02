@@ -10,7 +10,7 @@ function BackupBody({store,today}:{store:ReturnType<typeof useLedger>;today:stri
   const [output,setOutput]=useState(""),[input,setInput]=useState(""),[confirm,setConfirm]=useState(false),[message,setMessage]=useState("");
   const blocked=store.status==="corrupt"||store.status==="conflict";
   return <div className="planner-body">
-    <p className="planner-muted">Cadangan JSON berisi catatan pembelian dan kuota pribadi, tanpa enkripsi. Simpan di tempat aman. Bli.ic tidak mengirim atau mengunggahnya. Pemulihan mengganti seluruh ledger, bukan menggabungkan data; profil dan watchlist terpisah tidak berubah.</p>
+    <p className="planner-muted">Cadangan JSON berisi catatan pembelian dan kuota pribadi, tanpa enkripsi. Simpan di tempat aman. Bli.ic tidak mengirim atau mengunggahnya. Pemulihan mengganti seluruh ledger, bukan menggabungkan data; semua profil tambahan dan catatan diganti, sedangkan profil rekomendasi dan watchlist terpisah tidak berubah. Cadangan versi 2 tidak boleh dipulihkan pada versi aplikasi lama.</p>
     <button id="ledger-export" type="button" className="tbtn" disabled={blocked} onClick={()=>setOutput(exportLedger(store.ledger))}>Buat teks cadangan</button>
     {output&&<label>Salin teks cadangan<textarea id="ledger-export-text" rows={4} readOnly value={output} onFocus={e=>e.currentTarget.select()}/></label>}
     <label>Tempel JSON cadangan<textarea id="ledger-import-text" rows={4} maxLength={MAX_BYTES} value={input} onChange={e=>{setInput(e.target.value);setConfirm(false);setMessage("");}}/></label>
