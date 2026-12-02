@@ -75,3 +75,28 @@ test("respons bukan JSON berjenis parse", async () => {
   const { client } = scripted([new Response("<html>", { status: 200 })]);
   await assert.rejects(client.getJson("/x"), (e: unknown) => e instanceof ApiError && e.kind === "parse");
 });
+
+test("Retry-After panjang tidak dipotong menjadi retry prematur", async () => {
+  for (const status of [429, 503]) {
+    const { client, calls } = scripted([new Response("wait", { status, headers: { "retry-after": "120" } }), json({ ok: 1 })]);
+    await assert.rejects(client.getJson("/x"), (e: unknown) => e instanceof ApiError && e.retryAfterMs === 120000);
+    assert.equal(calls(), 1);
+  }
+});
+
+test("Retry-After kosong dan angka sangat besar tidak menghasilkan Infinity", () => {
+  assert.equal(parseRetryAfter("  "), null);
+  assert.equal(parseRetryAfter("1e308"), Number.MAX_SAFE_INTEGER);
+});
+test("URL relatif tanpa slash tetap menuju path API; URL asing atau berisi kredensial ditolak sebelum fetch", async () => {
+  let calls = 0;
+  const client = new ApiClient({ baseUrl: BASE, fetchImpl: async input => {
+    calls++;
+    assert.equal(String(input), BASE + "/x");
+    return json({ ok: true });
+  } });
+  await client.getJson("x");
+  await assert.rejects(client.getJson("https://evil.test/x"), /origin API/);
+  await assert.rejects(client.getJson("https://user@api.test/v1/x"), /origin API/);
+  assert.equal(calls, 1);
+});

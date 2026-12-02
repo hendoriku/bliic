@@ -31,3 +31,8 @@ test("presetIdOf mengenali preset dan 'kustom'", () => {
   assert.equal(presetIdOf(PRESETS[0].sort), PRESETS[0].id);
   assert.equal(presetIdOf({ key: "name", dir: "asc" }), "kustom");
 });
+
+test("sort masa aktif sama dengan facet dan label durasi dari nama", () => {
+  const inferred = mk("D", { name: "Paket 3 Jam" });
+  assert.deepEqual(codes(sortItems([...items, inferred], { key: "validity", dir: "asc" })), ["D", "A", "C", "B"]);
+});

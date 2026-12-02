@@ -24,3 +24,9 @@ test("label durasi: jam untuk < 1 hari", () => {
   assert.equal(durationLabel(it("x", null, 28)), "28 hari");
   assert.equal(durationLabel(it("tanpa info")), "—");
 });
+
+test("durasi nol, tak hingga, atau tidak terbaca tidak dianggap masa aktif", () => {
+  assert.equal(durationDays(it("0 Hari")), null);
+  assert.equal(durationDays(it("0 Jam")), null);
+  assert.equal(durationDays(it("tanpa info", null, Infinity)), null);
+});

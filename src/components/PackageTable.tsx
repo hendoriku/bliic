@@ -5,6 +5,7 @@ import { rupiah } from "../format.ts";
 import { badgesFor } from "../presentation/badges.ts";
 import { BadgeChip } from "./BadgeChip.tsx";
 import { BuyButton } from "./BuyButton.tsx";
+import { PackageActions } from "../shortlist/PackageActions.tsx";
 import { TypeChip } from "./TypeChip.tsx";
 import { DETAILS } from "../presentation/details.ts";
 import { cleanTitle } from "../presentation/title.ts";
@@ -34,10 +35,10 @@ export function PackageTableHead({ sort, onSort }: { sort?: Sort; onSort?: (s: S
             key={c.id}
             scope="col"
             className={c.right ? "r" : undefined}
-            aria-sort={c.sort && sort && sort.key === c.sort ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+            aria-sort={c.sort && sort && sort.key === c.sort ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
           >
             {c.sort && sort && onSort ? (
-              <button className="th-btn" onClick={() => toggle(c.sort!)}>
+              <button type="button" className="th-btn" onClick={() => toggle(c.sort!)}>
                 {c.label}
                 <span aria-hidden>{sort.key === c.sort ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</span>
               </button>
@@ -73,7 +74,7 @@ function PackageTableCells({ entry: { item: i, highlight, note, showType } }: { 
       <td className="r c-masa" data-label="Masa aktif">{DETAILS.masa.value(i)}</td>
       <td className="r c-rate" data-label="Per GB/hari">{DETAILS.perGbHari.value(i) ?? "—"}</td>
       <td className="r c-price"><strong>{rupiah(i.price)}</strong></td>
-      <td className="r c-buy"><BuyButton item={i} small /></td>
+      <td className="r c-buy"><BuyButton item={i} small /><PackageActions item={i}/></td>
     </>
   );
 }
@@ -94,7 +95,7 @@ export const PackageTableRow = memo(function PackageTableRow({
   measure: (el: Element | null) => void;
 }) {
   return (
-    <tr data-index={index} data-item={index} ref={measure} tabIndex={active ? 0 : -1} className={entry.item.available ? undefined : "off"}>
+    <tr aria-rowindex={index + 2} data-index={index} data-item={index} ref={measure} tabIndex={active ? 0 : -1} className={entry.item.available ? undefined : "off"}>
       <PackageTableCells entry={entry} />
     </tr>
   );

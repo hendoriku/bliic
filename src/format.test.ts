@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatAge } from "./format.ts";
+import { formatAge, rupiah, rupiahPrecise, formatDateTime } from "./format.ts";
 
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
 
@@ -17,4 +17,12 @@ test("usia data dalam bahasa sehari-hari", () => {
 
 test("usia negatif (jam perangkat mundur) tidak menghasilkan teks aneh", () => {
   assert.equal(formatAge(-5000), "baru saja");
+});
+
+test("formatter reusable mempertahankan hasil format rupiah", () => {
+  for (const n of [0, 2.6, 10, 12000, 999999.9]) {
+    assert.equal(rupiah(n), new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n));
+    assert.equal(rupiahPrecise(n), new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: n < 10 ? 1 : 0 }).format(n));
+  }
+  assert.equal(formatDateTime(NaN), "—");
 });

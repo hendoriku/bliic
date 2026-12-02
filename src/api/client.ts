@@ -42,9 +42,9 @@ export interface RawResponse {
 
 /** Retry-After berupa detik atau tanggal HTTP -> milidetik; null bila tidak ada/tidak terbaca. */
 export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | null {
-  if (!value) return null;
+  if (!value?.trim()) return null;
   const secs = Number(value);
-  if (Number.isFinite(secs)) return Math.max(0, secs * 1000);
+  if (Number.isFinite(secs)) return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, secs * 1000));
   const at = Date.parse(value);
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
@@ -75,15 +75,14 @@ export class ApiClient {
 
   /** Path relatif terhadap baseUrl, atau URL absolut yang harus satu origin (mencegah mengikuti tautan ke host lain). */
   private resolve(path: string): URL {
-    if (!/^https?:\/\//i.test(path)) return new URL(this.baseUrl + path);
-    const url = new URL(path);
-    if (url.origin !== new URL(this.baseUrl).origin) throw new ApiError(`URL di luar origin API ditolak: ${path}`);
+    const url = /^https?:\/\//i.test(path) ? new URL(path) : new URL(this.baseUrl + (path.startsWith("/") ? path : "/" + path));
+    if (url.origin !== new URL(this.baseUrl).origin || url.username || url.password) throw new ApiError(`URL di luar origin API ditolak: ${path}`);
     return url;
   }
 
   /**
    * GET tanpa interpretasi skema. Mencoba ulang untuk kegagalan jaringan, timeout, 5xx, dan 429
-   * (menghormati Retry-After, maksimal 8 detik). Bila setelah semua percobaan masih 5xx/429, responsnya
+   * (Retry-After di atas 8 detik dikembalikan ke pemanggil, bukan dipotong). Bila setelah semua percobaan masih 5xx/429, responsnya
    * dikembalikan apa adanya agar pemanggil bisa membuat error yang tepat.
    */
   async getRaw(
@@ -109,9 +108,12 @@ export class ApiClient {
         });
         const text = await res.text();
         if ((res.status >= 500 || res.status === 429) && attempt < this.retries) {
-          const ra = res.status === 429 ? parseRetryAfter(res.headers.get("retry-after")) : null;
-          await sleep(Math.min(ra ?? backoff, MAX_WAIT_MS));
-          continue;
+          const ra = parseRetryAfter(res.headers.get("retry-after"));
+          if (ra === null || ra <= MAX_WAIT_MS) {
+            await sleep(Math.min(ra ?? backoff, MAX_WAIT_MS));
+            continue;
+          }
+          // Do not retry earlier than the server allows; caller schedules the next attempt.
         }
         let json: unknown = null;
         try {

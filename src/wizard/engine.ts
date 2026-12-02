@@ -2,6 +2,7 @@
 // Murni (tanpa React) agar mudah diuji.
 import type { IbpItem } from "../api/ibp.ts";
 import { durationDays, isUnlimited } from "../domain/unlimited.ts";
+import { comparableQuota, compareCode } from "../domain/comparable.ts";
 
 export type Phone = "ya" | "tidak";
 export type Hotspot = "ya" | "tidak" | "tidak_yakin";
@@ -74,13 +75,13 @@ export function findUnlimitedOption(items: IbpItem[], a: Answers): WProduct | nu
   const range = DURATION_RANGE[a.duration];
   const maxBudget = MAX_BUDGET[a.budget];
   const valid = items
-    .filter((i) => i.available && isUnlimited(i))
+    .filter((i) => i.available && i.priceType === "fixed" && isUnlimited(i))
     .map(toProduct)
     .filter((p) => {
       if (p.item.operator !== a.operator || !phoneOk(p.item, a.phone)) return false;
       if (a.hotspot === "ya" && !p.allowHotspot) return false;
       const d = durationDays(p.item);
-      if (d !== null && d < 1) return false; // paket per jam (mis. Warnet 1-3 jam) tidak layak disarankan
+      if (d === null || d < 1) return false; // paket per jam (mis. Warnet 1-3 jam) tidak layak disarankan
       if (range && (d === null || d < range[0] || d > range[1])) return false;
       return p.item.price <= maxBudget;
     });
@@ -90,7 +91,7 @@ export function findUnlimitedOption(items: IbpItem[], a: Answers): WProduct | nu
     const d = durationDays(p.item);
     return d ? p.item.price / d : Number.POSITIVE_INFINITY;
   };
-  return valid.sort((x, y) => penalty(x) - penalty(y) || perDay(x) - perDay(y) || x.item.price - y.item.price)[0];
+  return valid.sort((x, y) => penalty(x) - penalty(y) || perDay(x) - perDay(y) || x.item.price - y.item.price || compareCode(x.item, y.item))[0];
 }
 
 export function getRecommendations(items: IbpItem[], a: Answers): Result {
@@ -102,10 +103,8 @@ export function getRecommendations(items: IbpItem[], a: Answers): Result {
 
   // Tahap 1: hard filter
   const valid = items
-    .filter((i) => i.available)
-    // Blueprint mensyaratkan total_gb dan masa_aktif_hari. Item tanpa keduanya (tagihan, pulsa, SMS,
-    // perpanjangan masa aktif, "unlimited per jam") bukan paket data yang bisa dibandingkan.
-    .filter((i) => i.volumeGb !== null && i.volumeGb > 0 && i.validityDays !== null && i.validityDays > 0)
+    // Wizard tidak menawarkan paket per jam atau paket tanpa kuota/durasi terstruktur.
+    .filter((i) => comparableQuota(i, 1))
     .map(toProduct)
     .filter((p) => {
       if (p.item.operator !== a.operator) return false;
@@ -128,11 +127,11 @@ export function getRecommendations(items: IbpItem[], a: Answers): Result {
 
   // Tahap 2: sorting & pemilihan
   if (a.priority === "cheapest") {
-    valid.sort((x, y) => penalty(x) - penalty(y) || x.item.price - y.item.price);
+    valid.sort((x, y) => penalty(x) - penalty(y) || x.item.price - y.item.price || compareCode(x.item, y.item));
     const primary = valid[0];
     const secondary =
       valid.find((p) => {
-        if (p === primary || p.item.volumeGb === null || primary.item.volumeGb === null) return false;
+        if (p === primary || p.item.volumeGb === null || primary.item.volumeGb === null || penalty(p) !== penalty(primary) || p.item.validityDays! < primary.item.validityDays!) return false;
         const diff = p.item.price - primary.item.price;
         return diff > 0 && diff <= 2000 && p.item.volumeGb / primary.item.volumeGb >= 1.5;
       }) ??
@@ -142,9 +141,9 @@ export function getRecommendations(items: IbpItem[], a: Answers): Result {
   }
 
   if (a.priority === "best_value") {
-    valid.sort((x, y) => penalty(x) - penalty(y) || rate(x) - rate(y) || x.item.price - y.item.price);
+    valid.sort((x, y) => penalty(x) - penalty(y) || rate(x) - rate(y) || x.item.price - y.item.price || compareCode(x.item, y.item));
     const primary = valid[0];
-    const secondary = valid.find((p) => p !== primary && p.item.price < primary.item.price) ?? valid[1] ?? null;
+    const secondary = valid.find((p) => p !== primary && penalty(p) === penalty(primary) && p.item.price < primary.item.price) ?? valid[1] ?? null;
     return { primary, secondary };
   }
 
@@ -157,9 +156,8 @@ export function getRecommendations(items: IbpItem[], a: Answers): Result {
   const [minR, maxR] = [Math.min(...rates), Math.max(...rates)];
   const score = (p: WProduct) =>
     0.5 * ((p.item.price - minP) / (maxP - minP || 1)) +
-    0.5 * (((p.ratePerGb ?? worstRate) - minR) / (maxR - minR || 1)) +
-    penalty(p);
-  const scored = valid.map((p) => ({ p, s: score(p) })).sort((x, y) => x.s - y.s);
+    0.5 * (((p.ratePerGb ?? worstRate) - minR) / (maxR - minR || 1));
+  const scored = valid.map((p) => ({ p, s: score(p) })).sort((x, y) => penalty(x.p) - penalty(y.p) || x.s - y.s || compareCode(x.p.item, y.p.item));
   return { primary: scored[0].p, secondary: scored[1]?.p ?? null };
 }
 
@@ -168,7 +166,7 @@ export function compareBadge(primary: WProduct, secondary: WProduct, fmt: (n: nu
   const dp = secondary.item.price - primary.item.price;
   const vp = primary.item.volumeGb;
   const vs = secondary.item.volumeGb;
-  if (dp > 0 && vp !== null && vs !== null && vs > vp) {
+  if (dp > 0 && vp !== null && vs !== null && vs > vp && secondary.item.validityDays! >= primary.item.validityDays!) {
     return `Nambah ${fmt(dp)}, Dapet +${+(vs - vp).toFixed(2)} GB!`;
   }
   if (dp < 0) return `Lebih hemat ${fmt(-dp)} dari pilihan utama`;

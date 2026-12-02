@@ -21,6 +21,9 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        assertEquals("net.diofis.bliic", appContext.getPackageName());
+        try (java.io.InputStream index = appContext.getAssets().open("public/index.html")) {
+            assertTrue(index.read() >= 0);
+        }
     }
 }

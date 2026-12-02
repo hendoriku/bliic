@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CACHE_KEY, CACHE_MAX_AGE_MS, CACHE_TTL_MS, SCHEMA_VERSION, isFresh, readCache, writeCache, type KV } from "./cache.ts";
+import { checkoutBlockReason, STALE_WARN_MS, CACHE_KEY, CACHE_MAX_AGE_MS, CACHE_TTL_MS, SCHEMA_VERSION, isFresh, isUsableAge, pollDelay, POLL_MS, readCache, writeCache, type KV } from "./cache.ts";
 import { normalizeItem } from "./ibp.ts";
 
 const memory = (): KV & { has(k: string): boolean } => {
@@ -48,4 +48,42 @@ test("cache dari skema lama dihapus agar produk yang sudah tidak dijual tidak mu
   await readCache(kv);
   await new Promise((r) => setTimeout(r, 5));
   for (let v = 1; v < SCHEMA_VERSION; v++) assert.equal(kv.has(`ibp:v${v}`), false);
+});
+
+test("timestamp cache tidak valid atau berada di masa depan ditolak", async () => {
+  const kv = memory();
+  for (const at of [NaN, Infinity, 1001]) {
+    await kv.set(CACHE_KEY, { at, etag: null, items });
+    assert.equal(await readCache(kv, 1000), null);
+  }
+});
+
+test("umur snapshot memori mengikuti batas cache yang sama", () => {
+  assert.equal(isUsableAge(1000, 1000 + CACHE_MAX_AGE_MS), true);
+  assert.equal(isUsableAge(1000, 1001 + CACHE_MAX_AGE_MS), false);
+  assert.equal(isFresh({ at: 1001 }, 1000), false);
+});
+
+test("polling menghormati cooldown server dan backoff normal", () => {
+  assert.equal(pollDelay(0, 0, 1000), POLL_MS);
+  assert.equal(pollDelay(20, 0, 1000), POLL_MS * 5);
+  assert.equal(pollDelay(1, 601000, 1000), 600000);
+});
+
+test("malformed cached row, duplicate identity or unsafe URL rejects complete snapshot",async()=>{
+  const kv=memory();const i=items[0];
+  for(const broken of [[null],[{...i,name:42}],[{...i,price:Infinity}],[{...i,available:"true"}],[{...i,unit:NaN}],[{...i,search:undefined}],[{...i,buyUrl:"https://evil.test/guest/order?product_code=A"}],[i,i]]){
+    await kv.set(CACHE_KEY,{at:1000,etag:'"bad"',items:broken});
+    assert.equal(await readCache(kv,1000),null);
+  }
+  await kv.set(CACHE_KEY,{at:1000,etag:null,items:[]});
+  assert.deepEqual(await readCache(kv,1000),{at:1000,etag:null,items:[]});
+});
+test("negative cache timestamp rejected",()=>{assert.equal(isUsableAge(-1,1000),false);});
+test("checkout blocks offline or stale snapshots, including invalid timestamps",()=>{
+  assert.equal(checkoutBlockReason(false,1000,1000),"Offline");
+  assert.equal(checkoutBlockReason(true,1000,1000+STALE_WARN_MS),null);
+  assert.equal(checkoutBlockReason(true,1000,1001+STALE_WARN_MS),"Segarkan harga");
+  assert.equal(checkoutBlockReason(true,1001,1000),"Segarkan harga");
+  assert.equal(checkoutBlockReason(true,1000,1000),null);
 });

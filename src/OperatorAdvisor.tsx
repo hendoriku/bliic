@@ -57,9 +57,23 @@ function Choice<T extends string>({ legend, value, onChange, options }: { legend
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
-      <div className="chips2" role="radiogroup" aria-label={legend}>
-        {options.map((o) => (
-          <button key={o.value} role="radio" aria-checked={value === o.value} className={`chip2${o.value === "tidak_yakin" ? " soft" : ""}`} onClick={() => onChange(o.value)}>
+      <div className="chips2" role="radiogroup" aria-label={legend} onKeyDown={e => {
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+        const current = Math.max(0, buttons.indexOf(e.target as HTMLButtonElement));
+        let next: number;
+        switch (e.key) {
+          case "ArrowLeft": case "ArrowUp": next = (current + options.length - 1) % options.length; break;
+          case "ArrowRight": case "ArrowDown": next = (current + 1) % options.length; break;
+          case "Home": next = 0; break;
+          case "End": next = options.length - 1; break;
+          default: return;
+        }
+        e.preventDefault();
+        onChange(options[next].value);
+        buttons[next]?.focus();
+      }}>
+        {options.map((o, index) => (
+          <button type="button" key={o.value} role="radio" tabIndex={value === o.value || (value === null && index === 0) ? 0 : -1} aria-checked={value === o.value} className={`chip2${o.value === "tidak_yakin" ? " soft" : ""}`} onClick={() => onChange(o.value)}>
             <span>{o.label}</span>
             {o.hint && <small>{o.hint}</small>}
           </button>
@@ -69,10 +83,7 @@ function Choice<T extends string>({ legend, value, onChange, options }: { legend
   );
 }
 
-const RELAX_TEXT: Record<"usage" | "horizon", string> = {
-  usage: "Tidak ada paket yang memenuhi kebutuhan kuota harian itu, jadi syarat kuota dilonggarkan.",
-  horizon: "Tidak ada paket untuk durasi itu, jadi durasi dilonggarkan.",
-};
+const RELAX_LABEL = { budget: "anggaran", usage: "kuota harian", horizon: "masa aktif" } as const;
 
 export function OperatorAdvisor({ items, onSeeCatalog }: { items: IbpItem[]; onSeeCatalog: (operator: string) => void }) {
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -121,10 +132,10 @@ function Result({ rec, onSeeCatalog }: { rec: Recommendation; onSeeCatalog: (op:
           </p>
         </div>
       )}
-      {(rec.relaxed === "usage" || rec.relaxed === "horizon") && (
+      {rec.relaxedConstraints.length > 0 && rec.relaxed !== "budget" && (
         <div className="adv-note warnbox">
           <Info size={16} aria-hidden />
-          <p>{RELAX_TEXT[rec.relaxed]}</p>
+          <p>Tidak ada paket yang memenuhi semua kriteria. Syarat yang dilonggarkan: <strong>{rec.relaxedConstraints.map(c => RELAX_LABEL[c]).join(", ")}</strong>. Hasil di bawah mungkin tidak memenuhi syarat tersebut.</p>
         </div>
       )}
 
@@ -138,7 +149,7 @@ function Result({ rec, onSeeCatalog }: { rec: Recommendation; onSeeCatalog: (op:
       </ol>
 
       {rec.unmatched.length > 0 && (
-        <p className="adv-unmatched">Tidak punya paket yang cocok dengan profilmu: {rec.unmatched.map(niceOperator).join(", ")}.</p>
+        <p className="adv-unmatched">Tidak punya paket yang cocok dengan kriteria pencarian ini: {rec.unmatched.map(niceOperator).join(", ")}.</p>
       )}
 
       <aside className="adv-note infobox">

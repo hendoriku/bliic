@@ -1,0 +1,133 @@
+name: CI quality gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Classify changes against PR base
+        id: scope
+        shell: bash
+        run: |
+          web=false
+          android=false
+          audit=false
+          if [[ "${{ github.event.action }}" == ready_for_review || "${{ contains(github.event.pull_request.labels.*.name, 'release-acceptance') || contains(github.event.pull_request.labels.*.name, 'product-preview') }}" == true ]] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            web=true; android=true; audit=true
+          else
+            paths="$(mktemp)"
+            trap 'rm -f "$paths"' EXIT
+            git diff --name-only --no-renames -z HEAD^1 HEAD > "$paths"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/*|*.md|LICENSE|LICENSE.txt) ;;
+                *)
+                  web=true
+                  case "$path" in
+                    src/*|public/*|android/*|capacitor.config.ts|index.html|package.json|package-lock.json|vite.config.ts|tsconfig.json|scripts/*|.npmrc|.github/workflows/*)
+                      android=true ;;
+                  esac
+                  case "$path" in
+                    package.json|package-lock.json|.npmrc|.github/workflows/*) audit=true ;;
+                  esac
+                  ;;
+              esac
+            done < "$paths"
+          fi
+          printf 'web=%s\nandroid=%s\naudit=%s\n' "$web" "$android" "$audit" >> "$GITHUB_OUTPUT"
+          printf 'Scope: web=%s android=%s audit=%s\n' "$web" "$android" "$audit"
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.web == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        id: npm_install
+        if: steps.scope.outputs.web == 'true'
+      - run: npm test
+        if: steps.scope.outputs.web == 'true'
+      - run: npm run build
+        if: steps.scope.outputs.web == 'true'
+      - run: npm run verify:dist
+        if: steps.scope.outputs.web == 'true'
+      - name: Browser integration smoke (isolated fixture)
+        if: steps.scope.outputs.web == 'true'
+        timeout-minutes: 3
+        run: npm run test:browser
+      - name: Sync web assets to Android
+        if: steps.scope.outputs.android == 'true'
+        run: npx --no-install cap sync android
+      - uses: actions/setup-java@v4
+        if: steps.scope.outputs.android == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.scope.outputs.android == 'true'
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+      - name: Compile Android debug APK and instrumentation APK
+        if: steps.scope.outputs.android == 'true'
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if grep -F 'repo.maven.apache.org' "$log" | grep -q 'status code 429'; then
+            echo "::warning::Maven Central rate-limited; retrying once after cooldown"
+            sleep 30
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          else
+            exit 1
+          fi
+      - name: Audit npm dependencies (including build tooling)
+        id: audit
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' }}
+        run: npm audit --audit-level=low
+
+      - name: Isolated dependency compatibility probe (maintainer label)
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        timeout-minutes: 8
+        run: node scripts/security-probe.mjs
+      - name: Upload dependency probe evidence (not release artifact)
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bliic-dependency-probe-${{ github.sha }}
+          path: security-probe-evidence/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload short-lived acceptance APKs
+        if: ${{ success() && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'release-acceptance') || contains(github.event.pull_request.labels.*.name, 'product-preview')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bliic-acceptance-apks-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Explicit read-only live IBP acceptance
+        if: ${{ success() && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'release-acceptance') }}
+        timeout-minutes: 1
+        run: npm run acceptance:api
