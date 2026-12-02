@@ -19,6 +19,8 @@ try{
   const manifest=JSON.parse(readFileSync(join(root,"package.json"),"utf8"));
   // Candidate only: tar v8 is a major API change; do not modify checkout manifest/lockfile.
   manifest.overrides={...manifest.overrides,"@capacitor/cli":{...manifest.overrides?.["@capacitor/cli"],tar:"8.0.5"}};
+  // Isolated candidate: major transitive versions require native and web acceptance.
+  manifest.overrides={...manifest.overrides,rimraf:{...manifest.overrides?.rimraf,glob:"14.0.6"},"glob@14.0.6":{minimatch:"11.0.10"}};
   writeFileSync(join(scratch,"package.json"),JSON.stringify(manifest,null,2)+"\n");
   cpSync(join(root,"package-lock.json"),join(scratch,"package-lock.json"));
   if(existsSync(join(root,".npmrc")))cpSync(join(root,".npmrc"),join(scratch,".npmrc"));
@@ -33,7 +35,7 @@ try{
   const resolved=JSON.parse(readFileSync(join(scratch,"package-lock.json"),"utf8"));
   const tarPackages=Object.entries(resolved.packages).filter(([p])=>p.endsWith("/node_modules/tar")||p==="node_modules/tar");
   assert.ok(tarPackages.length>0&&tarPackages.every(([,p])=>p.version==="8.0.5"),"Unexpected tar resolution");
-  run("candidate-audit",["npm","audit","--audit-level=high"]);
+  run("candidate-audit",["npm","audit","--audit-level=low"]);
   // Use only synthetic web assets and fresh template; never mutate existing native project.
   mkdirSync(join(scratch,"dist"),{recursive:true});
   writeFileSync(join(scratch,"dist/index.html"),"<!doctype html><title>Isolated CLI fixture</title>");

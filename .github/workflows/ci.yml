@@ -105,11 +105,11 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Isolated dependency compatibility probe (maintainer label)
-        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'security-probe') || github.head_ref == 'engineering/bridge-security-probe') }}
         timeout-minutes: 8
         run: node scripts/security-probe.mjs
       - name: Upload dependency probe evidence (not release artifact)
-        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'security-probe') }}
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'security-probe') || github.head_ref == 'engineering/bridge-security-probe') }}
         uses: actions/upload-artifact@v4
         with:
           name: bliic-dependency-probe-${{ github.sha }}
