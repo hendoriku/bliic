@@ -77,3 +77,5 @@ Advanced economics includes Pareto tradeoffs and sampled single-package repeat-c
 Internet Saya supports up to eight local profiles and aggregate monthly expenses, with explicit v1→v2 migration when adding a profile. Back up before downgrading; older Phase II builds do not understand v2. Watchlist records up to 24 observed price/status changes per product, not continuous market history.
 
 Visual analytics adds recorded price markers (not interpolated prices), six-month local expense summaries and evidence-bounded personal insights. Missing observations are not zero spend, current month is not compared to a completed month, and attention is in-app only.
+
+Decision Center connects personal and household records with an explicitly chosen renewal simulation. It transfers input to the existing cost planner without changing saved recommendation preferences, combining quota, or scheduling purchases. Observed consumption and remaining current-month budget are optional explicit inputs.

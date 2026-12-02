@@ -68,6 +68,7 @@ export function App() {
   const [compare,setCompare]=useState<string[]>([]);
   const profile=useProfile();
   const ledger=useLedger();
+  const [pendingPlan,setPendingPlan]=useState<UsageProfile|null>(null);
   const [toolsOpen,setToolsOpen]=useState(false);
   // Tab mengikuti hash URL (#katalog, #rekomendasi, #bantu) sehingga bisa dibagikan sebagai tautan langsung.
   // Detik berjalan agar usia data ("5 menit lalu") ikut diperbarui tanpa perlu interaksi.
@@ -259,7 +260,7 @@ export function App() {
       <main>
         <ShellUpdateNotice/>
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-        {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null}/>:<>
+        {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null} catalogueReady={usable} onPlan={p=>{setPendingPlan(p);setTab("rekomendasi");}}/>:<>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (
           <div className="state error" role="alert">
@@ -294,7 +295,7 @@ export function App() {
             )}
             {(compare.length>0 || watch.list.length>0) && tab!=="katalog" && <div className="selection-bar"><button type="button" className="tbtn" id="open-package-tools" onClick={()=>{setToolsOpen(true);setTab("katalog");}}>Lihat pilihan · {compare.length} dibandingkan · {watch.list.length} dipantau</button></div>}
             {tab === "katalog" && <><PackageTools items={load.items} at={load.at} watch={watch} compare={compare} setCompare={setCompare} open={toolsOpen} setOpen={setToolsOpen} /><Explorer items={load.items} view={view} onViewChange={setView} initialOperator={catalogOperator} /></>}
-            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} profile={profile} />}
+            {tab === "rekomendasi" && <Recommend items={load.items} view={view} onViewChange={setView} profile={profile} incomingPlan={pendingPlan} onPlanConsumed={()=>setPendingPlan(null)} />}
             {tab === "bantu" && <Wizard items={load.items} view={view} onViewChange={setView} />}
             {tab === "operator" && <OperatorAdvisor items={load.items} onSeeCatalog={seeCatalog} />}
             <p className="updated" title={`Terakhir diperbarui ${formatDateTime(load.at)}`}>
@@ -333,13 +334,14 @@ function uniq(items: IbpItem[], pick: (i: IbpItem) => string): string[] {
   return [...new Set(items.map(pick))].sort();
 }
 
-function Recommend({ items, view, onViewChange, profile }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void; profile:ReturnType<typeof useProfile> }) {
+function Recommend({ items, view, onViewChange, profile,incomingPlan,onPlanConsumed }: { items: IbpItem[]; view: View; onViewChange: (v: View) => void; profile:ReturnType<typeof useProfile>;incomingPlan:UsageProfile|null;onPlanConsumed:()=>void }) {
   const [budget, setBudget] = useState("");
   const [minGb, setMinGb] = useState("");
   const [minDays, setMinDays] = useState("");
   const [op, setOp] = useState("");
   const [objective, setObjective] = useState<Objective>("gb-day");
-  const [plannerSeed,setPlannerSeed]=useState<{profile:UsageProfile;revision:number}|null>(null);
+  const [plannerSeed,setPlannerSeed]=useState<{profile:UsageProfile;revision:number}|null>(()=>incomingPlan?{profile:incomingPlan,revision:1}:null);
+  useEffect(()=>{if(incomingPlan)onPlanConsumed();},[incomingPlan,onPlanConsumed]);
   const [scenarioSeed,setScenarioSeed]=useState<{code:string;daily:string;horizon:string;revision:number}|null>(null);
 
   const ops = useMemo(() => uniq(items, (i) => i.operator), [items]);

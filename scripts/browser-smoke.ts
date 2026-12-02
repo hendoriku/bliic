@@ -300,6 +300,12 @@ try {
   await evaluate("document.querySelector('.personal-insights summary').click();true");
   await check("household insight uses recorded scope offline","document.querySelectorAll('[data-insight-month]').length===6 && document.querySelector('[data-insight-total=\\\"80000\\\"]')!==null && !document.querySelector('[data-insight-change]') && window.__bliicSmoke.calls===0");
   await check("household view sums spend without assigning purchases","document.querySelector('[data-personal-expense]').dataset.personalExpense==='80000' && document.querySelector('#personal-add').disabled && document.querySelectorAll('[data-personal-entry]').length===2");
+  await evaluate("document.querySelector('.personal-decision summary').click();true");
+  await check("household decision keeps independent budgets and evidence","document.querySelectorAll('[data-household-profile]').length===2 && Array.from(document.querySelectorAll('[data-household-spend]')).map(e=>Number(e.dataset.householdSpend)).reduce((a,b)=>a+b,0)===80000 && !document.querySelector('#renewal-plan')");
+  await evaluate("(() => {const s=document.querySelector('#personal-profile');s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("offline renewal source is scoped","document.querySelector('#renewal-source')?.options.length===2 && document.querySelector('#renewal-source').options[1].text.includes('Modem test') && document.querySelector('#renewal-plan').disabled && !!document.querySelector('[data-renewal-unavailable]')");
+  await evaluate("document.querySelector('#renewal-use-budget').click();true");
+  await check("renewal explicitly applies remaining budget","document.querySelector('#renewal-budget')?.value==='30000' && document.querySelector('#renewal-daily')?.value===''");
   await check("unknown expiry evidence does not invent waste","document.querySelector('[data-insight-expiry-known]')?.dataset.insightExpiryKnown==='0' && !document.querySelector('[data-insight-unused]')");
   await evaluate("(() => {const k='bliic:personal-ledger:v1',v=JSON.stringify({version:1,entries:[]});localStorage.setItem(k,v);window.dispatchEvent(new StorageEvent('storage',{key:k,newValue:v,storageArea:localStorage}));return true;})()");
   await check("external ledger change blocks stale editing","!!document.querySelector('[data-ledger-conflict]') && document.querySelector('#personal-add').disabled");
@@ -310,7 +316,14 @@ try {
   shellOffline=false;
   await send("Page.navigate",{url:origin+"/?smoke=online#katalog"});
   await check("catalogue recovers after expired offline snapshot","location.search==='?smoke=online' && document.querySelector('.count')?.textContent.includes('24 paket') && !!document.querySelector('a[data-buy-link]')");
-  await evaluate("document.querySelector('#tab-rekomendasi').click();true");
+  await evaluate("document.querySelector('#tab-saya').click();true");
+  await check("personal decision mounted after reconnect","!!document.querySelector('.personal-decision summary')");
+  await evaluate("document.querySelector('.personal-decision summary').click();true");
+  await check("renewal manual needs explicitly entered","!!document.querySelector('#renewal-daily') && document.querySelector('#renewal-plan').disabled");
+  await evaluate("(() => {for(const [id,v] of [['renewal-daily','2'],['renewal-budget','30000'],['renewal-operator','XL']]){const e=document.getElementById(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));}const s=document.querySelector('#renewal-horizon');s.value='7';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("renewal valid explicit scenario","document.querySelector('[data-renewal-demand]')?.dataset.renewalDemand==='14' && !document.querySelector('#renewal-plan').disabled");
+  await evaluate("document.querySelector('#renewal-plan').click();true");
+  await check("renewal transfers exact scenario without changing saved profile","document.querySelector('#tab-rekomendasi').getAttribute('aria-selected')==='true' && document.querySelector('#planner-daily')?.value==='2' && document.querySelector('#planner-horizon')?.value==='7' && document.querySelector('#planner-budget')?.value==='30000' && document.querySelector('#planner-operator')?.value==='XL' && localStorage.getItem('bliic:usage-profile:v1')===null");
   await check("advanced economics panel mounted","!!document.querySelector('.advanced-economics summary')");
   await evaluate("document.querySelector('.advanced-economics summary').click();true");
   await check("Pareto frontier from existing catalogue","Number(document.querySelector('[data-pareto-count]')?.dataset.paretoCount)>0 && !!document.querySelector('[data-pareto-code]')");

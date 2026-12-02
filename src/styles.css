@@ -403,3 +403,6 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .insight-attention { display:grid; gap:4px; }
 .price-visual { color:var(--text); min-width:0; }
 .price-visual svg { display:block; width:100%; max-width:400px; height:auto; color:var(--brand); }
+
+.personal-decision .comparison-table th,.personal-decision .comparison-table td { white-space:normal; min-width:90px; }
+.personal-decision .comparison-table th:first-child { overflow-wrap:anywhere; }

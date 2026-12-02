@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { LedgerBackup } from "./LedgerBackup.tsx";
 import { PersonalInsights } from "./PersonalInsights.tsx";
+import { DecisionCenter } from "./DecisionCenter.tsx";
+import type { UsageProfile } from "../profile/model.ts";
 import { historicalEconomics, profilesOf, scopedLedger, householdBudget, entryProfile, savePersonalProfile, removePersonalProfile, DEFAULT_PROFILE, MAX_PROFILES } from "./model.ts";
 import { gb,rupiah,rupiahPrecise } from "../format.ts";
 import { addEntry,addReading,closeEntry,expenseSummary,finalEconomics,forecast,localDay,MAX_PACKAGES,MAX_READINGS,packageStatus,type Entry } from "./model.ts";
 import type { useLedger } from "./useLedger.ts";
 type Store=ReturnType<typeof useLedger>;
 const nullable=(v:FormDataEntryValue|null)=>v===null||String(v).trim()===""?null:Number(v);
-export function PersonalDashboard({store,today,budget}:{store:Store;today:string;budget:number|null}){
+export function PersonalDashboard({store,today,budget,catalogueReady,onPlan}:{store:Store;today:string;budget:number|null;catalogueReady:boolean;onPlan:(p:UsageProfile)=>void}){
   const [month,setMonth]=useState(today.slice(0,7));
   const [addOpen,setAddOpen]=useState(false);
   const [confirmClear,setConfirmClear]=useState(false);
@@ -53,6 +55,7 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
       {scopedBudget!==null&&<div><small>{totals.remaining!<0?"Melampaui anggaran profil":"Sisa anggaran profil"}</small><strong>{rupiah(Math.abs(totals.remaining!))}</strong><span>{scope===DEFAULT_PROFILE?"Acuan 30 hari, bukan periode kalender identik.":scope==="all"?"Gabungan anggaran; acuan Pribadi 30 hari tidak identik dengan bulan kalender.":"Anggaran bulan kalender."}</span></div>}
     </div>
     <details className="cost-planner personal-history"><summary>Efisiensi historis bulan pembelian</summary><div className="planner-body"><p className="planner-muted">Hanya paket dengan kuota awal dan akhir terkonfirmasi; biaya tertimbang = jumlah biaya / jumlah konsumsi tercatat. Bukan rerata harga per paket.</p><dl className="planner-metrics"><div><dt>Cakupan data</dt><dd data-history-known={history.known}>{history.known}/{history.count} paket</dd></div><div><dt>Konsumsi terkonfirmasi</dt><dd>{history.known?gb(history.used):"—"}</dd></div><div><dt>Biaya tertimbang per GB</dt><dd data-history-cost={history.weightedCost??undefined}>{history.weightedCost===null?"—":rupiahPrecise(history.weightedCost)}</dd></div><div><dt>Utilisasi kuota</dt><dd>{history.utilization===null?"—":(history.utilization*100).toFixed(1)+"%"}</dd></div><div><dt>Sisa saat kedaluwarsa</dt><dd>{history.expiryKnown?gb(history.unused):"—"} · {history.expiryKnown} paket terkonfirmasi</dd></div></dl></div></details>
+    <DecisionCenter ledger={store.ledger} scope={scope} month={month} today={today} budget={scopedBudget} defaultBudget={budget} catalogueReady={catalogueReady&&canWrite} onPlan={onPlan}/>
     <PersonalInsights ledger={scoped} month={month} today={today} budget={scopedBudget}/>
     <LedgerBackup store={store} today={today}/>
     <div className="bar"><h3 className="h2">Paket &amp; riwayat ({scoped.entries.length} · {store.ledger.entries.length}/{MAX_PACKAGES} total)</h3><button type="button" id="personal-add" className="tbtn" aria-expanded={addOpen} disabled={!canWrite||scope==="all"||store.ledger.entries.length>=MAX_PACKAGES} onClick={()=>setAddOpen(v=>!v)}>{addOpen?"Batal":"Catat pembelian"}</button></div>
