@@ -1,8 +1,7 @@
 name: Deploy to GitHub Pages
 
+# Publishing is a separate owner action, never a side effect of source promotion.
 on:
-  push:
-    branches: [main, claude/wonderful-ptolemy-e4t37p]
   workflow_dispatch:
 
 permissions:
@@ -41,7 +40,7 @@ jobs:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/claude/wonderful-ptolemy-e4t37p' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/claude/wonderful-ptolemy-e4t37p' || github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
