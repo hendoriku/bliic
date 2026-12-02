@@ -394,3 +394,12 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .personal-profile-controls>label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
 .watch-history summary { cursor:pointer; color:var(--brand); font-size:13px; }
 .watch-history .planner-metrics { margin-top:8px; }
+
+.insight-bars { display:grid; gap:8px; }
+.insight-row { display:grid; grid-template-columns:68px minmax(0,1fr) minmax(0,112px); align-items:center; gap:6px; font-size:12px; }
+.insight-row strong { text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.insight-track { height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+.insight-track span { display:block; height:100%; background:var(--brand); }
+.insight-attention { display:grid; gap:4px; }
+.price-visual { color:var(--text); min-width:0; }
+.price-visual svg { display:block; width:100%; max-width:400px; height:auto; color:var(--brand); }

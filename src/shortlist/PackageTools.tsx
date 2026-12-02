@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { IbpItem } from "../api/ibp.ts";
 import { BuyButton } from "../components/BuyButton.tsx";
+import { PriceVisual } from "./PriceVisual.tsx";
 import { formatDateTime, gb, rupiah, rupiahPrecise } from "../format.ts";
 import { comparisonMetrics, MAX_COMPARE, MAX_WATCH, toggleComparison, watchable, historyStats, MAX_HISTORY } from "./model.ts";
 import type { useWatchlist } from "./useWatchlist.ts";
@@ -86,6 +87,7 @@ function ToolsBody({ items, at, watch, compare, setCompare }: { items: IbpItem[]
             </dl>
             <details className="watch-history"><summary>Riwayat perubahan ({stats.points.length}/{MAX_HISTORY})</summary>
               <dl className="planner-metrics"><div><dt>Minimum teramati (tersimpan)</dt><dd data-history-min={stats.min}>{rupiah(stats.min)}</dd></div><div><dt>Maksimum teramati (tersimpan)</dt><dd data-history-max={stats.max}>{rupiah(stats.max)}</dd></div></dl>
+              <PriceVisual watch={w}/>
               <div className="personal-readings">{[...stats.points].reverse().map(p=><p key={p.at} data-price-event={p.status}>{formatDateTime(p.at)} · {p.status==="priced"?rupiah(p.price)+" · "+(p.available?"Tersedia":"Tidak tersedia"):statusLabel[p.status]}</p>)}</div>
               <p className="planner-muted">Hanya perubahan teramati yang disimpan. Rentang minimum/maksimum berdasarkan titik tersimpan dan harga awal/terakhir, bukan harga sepanjang waktu. Paket yang berubah identitas tidak dianggap sama.</p>
             </details>
