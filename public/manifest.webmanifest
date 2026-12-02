@@ -80,6 +80,18 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Developer & Mitra",
+      "short_name": "Mitra",
+      "url": "./#mitra",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
