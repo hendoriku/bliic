@@ -409,3 +409,31 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 
 .personal-dashboard select#personal-entry-filter { min-width:0; width:100%; }
 .personal-dashboard button:disabled { cursor:not-allowed; }
+
+.partner-center { display:grid; gap:14px; min-width:0; }
+.partner-center h2,.partner-center h3,.partner-center h4 { margin:0 0 8px; }
+.partner-center p { margin:0 0 8px; overflow-wrap:anywhere; }
+.partner-intro,.partner-panel { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; }
+.partner-eyebrow { color:var(--brand); font-size:11px; font-weight:700; letter-spacing:.06em; }
+.partner-center a,.subtitle a,.foot a { color:var(--brand); }
+.partner-center a.btn { color:var(--brand-text); }
+.partner-center .tool-actions { flex-wrap:wrap; margin-block:10px; }
+.partner-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.partner-metrics div { padding:10px; border:1px solid var(--line); border-radius:10px; min-width:0; }
+.partner-metrics dt { color:var(--muted); font-size:12px; }
+.partner-metrics dd { margin:4px 0 0; font-size:18px; font-weight:650; overflow-wrap:anywhere; }
+.partner-distribution { display:grid; gap:6px; margin-bottom:10px; }
+.partner-distribution-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; align-items:center; font-size:12px; }
+.partner-distribution-row span { overflow-wrap:anywhere; }
+.partner-distribution-row div { height:8px; border-radius:8px; background:var(--line); overflow:hidden; }
+.partner-distribution-row i { display:block; height:100%; background:var(--brand); }
+.partner-center pre { max-width:100%; overflow:auto; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+.partner-center label { display:grid; gap:4px; min-width:0; }
+.partner-center select { min-width:0; }
+.partner-center .form { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+.partner-center .partner-check { display:flex; align-items:center; gap:8px; }
+.partner-check input { width:auto; }
+.partner-center details { margin-top:12px; }
+.partner-center summary { cursor:pointer; color:var(--brand); }
+.partner-center ol { padding-left:20px; }
+.partner-center li { margin-bottom:6px; }
