@@ -19,6 +19,7 @@ import { analyzeRecommendations, OBJECTIVES, OBJECTIVE_LABEL, type Objective, ty
 import { RecommendationEvidence } from "./RecommendationEvidence.tsx";
 import { QuotaScenario } from "./quota/QuotaScenario.tsx";
 import { CostPlanner } from "./planner/CostPlanner.tsx";
+import { AdvancedEconomics } from "./economics/AdvancedEconomics.tsx";
 import { ProfileDashboard } from "./profile/ProfileDashboard.tsx";
 import { useProfile } from "./profile/useProfile.ts";
 import type { UsageProfile } from "./profile/model.ts";
@@ -357,6 +358,7 @@ function Recommend({ items, view, onViewChange, profile }: { items: IbpItem[]; v
     <section>
       <ProfileDashboard items={items} state={profile} onApply={p=>setPlannerSeed(prev=>({profile:p,revision:(prev?.revision??0)+1}))}/>
       <CostPlanner items={items} seed={plannerSeed} onScenario={(code,daily,horizon)=>setScenarioSeed(prev=>({code,daily,horizon,revision:(prev?.revision??0)+1}))} />
+      <AdvancedEconomics items={items}/>
       <form className="form" onSubmit={(e) => e.preventDefault()}>
         <label>Anggaran maksimum per pembelian (Rp)
           <input inputMode="numeric" type="number" min="0" placeholder="mis. 50000" value={budget} onChange={(e) => setBudget(e.target.value)} />

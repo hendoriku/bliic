@@ -1,0 +1,24 @@
+import {useState} from "react";
+import {exportLedger,importLedger} from "./backup.ts";
+import {MAX_BYTES} from "./model.ts";
+import type {useLedger} from "./useLedger.ts";
+export function LedgerBackup({store,today}:{store:ReturnType<typeof useLedger>;today:string}){
+  const [open,setOpen]=useState(false);
+  return <details className="cost-planner ledger-backup" onToggle={e=>setOpen(e.currentTarget.open)}><summary>Cadangan dan pemulihan catatan</summary>{open&&<BackupBody store={store} today={today}/>}</details>;
+}
+function BackupBody({store,today}:{store:ReturnType<typeof useLedger>;today:string}){
+  const [output,setOutput]=useState(""),[input,setInput]=useState(""),[confirm,setConfirm]=useState(false),[message,setMessage]=useState("");
+  const blocked=store.status==="corrupt"||store.status==="conflict";
+  return <div className="planner-body">
+    <p className="planner-muted">Cadangan JSON berisi catatan pembelian dan kuota pribadi, tanpa enkripsi. Simpan di tempat aman. Bli.ic tidak mengirim atau mengunggahnya. Pemulihan mengganti seluruh ledger, bukan menggabungkan data; profil dan watchlist terpisah tidak berubah.</p>
+    <button id="ledger-export" type="button" className="tbtn" disabled={blocked} onClick={()=>setOutput(exportLedger(store.ledger))}>Buat teks cadangan</button>
+    {output&&<label>Salin teks cadangan<textarea id="ledger-export-text" rows={4} readOnly value={output} onFocus={e=>e.currentTarget.select()}/></label>}
+    <label>Tempel JSON cadangan<textarea id="ledger-import-text" rows={4} maxLength={MAX_BYTES} value={input} onChange={e=>{setInput(e.target.value);setConfirm(false);setMessage("");}}/></label>
+    <label className="check"><input id="ledger-replace-confirm" type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Saya setuju mengganti semua catatan saat ini.</label>
+    <button id="ledger-import" type="button" className="tbtn" disabled={blocked||!confirm||!input.trim()} onClick={()=>{
+      const ledger=importLedger(input,today);if(!ledger||!store.save(ledger)){setMessage("Cadangan tidak valid atau penyimpanan berubah. Catatan tidak diganti.");return;}
+      setMessage("Cadangan dipulihkan ke sesi ini. Periksa status penyimpanan.");setConfirm(false);setInput("");setOutput("");
+    }}>Pulihkan cadangan</button>
+    {message&&<p role="status" data-backup-message="">{message}</p>}
+  </div>;
+}

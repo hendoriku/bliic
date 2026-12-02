@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { LedgerBackup } from "./LedgerBackup.tsx";
+import { historicalEconomics } from "./model.ts";
 import { gb,rupiah,rupiahPrecise } from "../format.ts";
 import { addEntry,addReading,closeEntry,expenseSummary,finalEconomics,forecast,localDay,MAX_PACKAGES,MAX_READINGS,packageStatus,type Entry } from "./model.ts";
 import type { useLedger } from "./useLedger.ts";
@@ -10,12 +12,14 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
   const [confirmClear,setConfirmClear]=useState(false);
   const [error,setError]=useState("");
   const totals=expenseSummary(store.ledger,month,budget);
+  const history=historicalEconomics(store.ledger,month);
   const active=store.ledger.entries.filter(e=>packageStatus(e,today)==="active");
   const sorted=[...store.ledger.entries].sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
   return <section className="personal-dashboard">
     <h2 className="h2">Internet Saya</h2>
     <p className="planner-muted">Catatan manual untuk satu perangkat/profil. Tidak membaca konsumsi perangkat, tidak mengakses akun operator, dan bukan bukti transaksi Babelii. Data hanya tersimpan di perangkat ini.</p>
     {store.status==="corrupt"&&<p role="alert">Catatan tersimpan tidak valid. Data lama tidak ditimpa. Hapus catatan secara eksplisit untuk mulai kembali.</p>}
+    {store.status==="conflict"&&<div role="alert" className="catalogue-status" data-ledger-conflict="">Catatan di penyimpanan berubah atau belum dibaca. Untuk menghindari menimpa data, muat ulang catatan sebelum mengedit. Perubahan sesi yang belum disimpan akan hilang.<button type="button" className="tbtn" id="ledger-reload" onClick={()=>{store.reload();setAddOpen(false);setConfirmClear(false);setError("");}}>Muat ulang catatan</button></div>}
     {store.status==="session"&&<p role="status">Penyimpanan lokal tidak dapat dipastikan. Catatan sesi dapat hilang setelah aplikasi ditutup; penghapusan data lama mungkin belum berhasil.</p>}
     <label className="personal-month">Bulan pembelian<input id="personal-month" type="month" value={month} onChange={e=>{if(/^\d{4}-\d{2}$/.test(e.target.value))setMonth(e.target.value);}}/></label>
     <div className="personal-metrics">
@@ -23,7 +27,9 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
       <div><small>Paket aktif tercatat</small><strong data-personal-active={active.length}>{active.length}</strong><span>Tidak menjumlahkan kuota lintas paket</span></div>
       {budget!==null&&<div><small>{totals.remaining!<0?"Melampaui anggaran profil":"Sisa anggaran profil"}</small><strong>{rupiah(Math.abs(totals.remaining!))}</strong><span>Anggaran profil 30 hari sebagai acuan bulan kalender, bukan periode identik.</span></div>}
     </div>
-    <div className="bar"><h3 className="h2">Paket &amp; riwayat ({store.ledger.entries.length}/{MAX_PACKAGES})</h3><button type="button" id="personal-add" className="tbtn" aria-expanded={addOpen} disabled={store.status==="corrupt"||store.ledger.entries.length>=MAX_PACKAGES} onClick={()=>setAddOpen(v=>!v)}>{addOpen?"Batal":"Catat pembelian"}</button></div>
+    <details className="cost-planner personal-history"><summary>Efisiensi historis bulan pembelian</summary><div className="planner-body"><p className="planner-muted">Hanya paket dengan kuota awal dan akhir terkonfirmasi; biaya tertimbang = jumlah biaya / jumlah konsumsi tercatat. Bukan rerata harga per paket.</p><dl className="planner-metrics"><div><dt>Cakupan data</dt><dd data-history-known={history.known}>{history.known}/{history.count} paket</dd></div><div><dt>Konsumsi terkonfirmasi</dt><dd>{history.known?gb(history.used):"—"}</dd></div><div><dt>Biaya tertimbang per GB</dt><dd data-history-cost={history.weightedCost??undefined}>{history.weightedCost===null?"—":rupiahPrecise(history.weightedCost)}</dd></div><div><dt>Utilisasi kuota</dt><dd>{history.utilization===null?"—":(history.utilization*100).toFixed(1)+"%"}</dd></div><div><dt>Sisa saat kedaluwarsa</dt><dd>{history.expiryKnown?gb(history.unused):"—"} · {history.expiryKnown} paket terkonfirmasi</dd></div></dl></div></details>
+    <LedgerBackup store={store} today={today}/>
+    <div className="bar"><h3 className="h2">Paket &amp; riwayat ({store.ledger.entries.length}/{MAX_PACKAGES})</h3><button type="button" id="personal-add" className="tbtn" aria-expanded={addOpen} disabled={store.status==="corrupt"||store.status==="conflict"||store.ledger.entries.length>=MAX_PACKAGES} onClick={()=>setAddOpen(v=>!v)}>{addOpen?"Batal":"Catat pembelian"}</button></div>
     {addOpen&&<form className="form personal-form" onSubmit={e=>{
       e.preventDefault();const data=new FormData(e.currentTarget);
       const entry:Entry={id:crypto.randomUUID(),name:String(data.get("name")??""),operator:String(data.get("operator")??""),price:Number(data.get("price")),purchasedOn:String(data.get("purchase")),activatedOn:String(data.get("activation")),expiresOn:String(data.get("expiry")),initialGb:nullable(data.get("quota")),readings:[],closedOn:null,finalGb:null};
@@ -43,7 +49,7 @@ export function PersonalDashboard({store,today,budget}:{store:Store;today:string
     {error&&<p role="alert">{error}</p>}
     {!sorted.length&&<p className="planner-muted">Belum ada catatan pembelian.</p>}
     <div className="personal-entries">{sorted.map(entry=><PackageEntry key={entry.id} entry={entry} store={store} today={today}/>)}</div>
-    {(store.ledger.entries.length>0||store.status!=="ready")&&<div className="tool-actions"><button className="tbtn" type="button" id="personal-clear" onClick={()=>setConfirmClear(v=>!v)}>Hapus semua catatan</button>{confirmClear&&<><span>Penghapusan permanen pada perangkat ini.</span><button type="button" className="tbtn" id="personal-confirm-clear" onClick={()=>{store.clear();setConfirmClear(false);setAddOpen(false);setError("");}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={()=>setConfirmClear(false)}>Batal</button></>}</div>}
+    {(store.ledger.entries.length>0||store.status!=="ready")&&<div className="tool-actions"><button className="tbtn" type="button" id="personal-clear" onClick={()=>setConfirmClear(v=>!v)}>Hapus semua catatan</button>{confirmClear&&<><span>Penghapusan permanen pada perangkat ini.</span><button type="button" className="tbtn" id="personal-confirm-clear" disabled={store.status==="conflict"} onClick={()=>{if(store.clear()){setConfirmClear(false);setAddOpen(false);setError("");}else setError("Muat ulang catatan terlebih dahulu.");}}>Konfirmasi hapus</button><button type="button" className="tbtn" onClick={()=>setConfirmClear(false)}>Batal</button></>}</div>}
   </section>;
 }
 function PackageEntry({entry,store,today}:{entry:Entry;store:Store;today:string}){

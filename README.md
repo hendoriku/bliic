@@ -71,3 +71,5 @@ Offline or data older than five minutes disables checkout until appropriate refr
 A pending shell update displays a notice and waits for existing tabs to close. Emergency pre-worker rollback uses the scoped retirement template described in the release runbook; it is not part of a normal build. Preview APK is debug-only.
 
 Phase II (isolated development): Internet Saya provides local manual purchase/active package records, monthly expenses, dated remaining quota, bounded forecast, and confirmed closing economics. It works without usable catalogue, does not read device data, and never infers successful Babelii purchase. No server sync. First inactive date is exclusive; manual remaining readings do not prove unrestricted quota.
+
+Advanced economics includes Pareto tradeoffs and sampled single-package repeat-cost comparisons, not exact break-even or mixed-package optimization. Internet Saya adds weighted historical cost with coverage and explicit JSON backup/restore. Backup text is unencrypted and stays local; detected cross-tab changes require reload before edits (not atomic synchronization).

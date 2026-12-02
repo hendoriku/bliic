@@ -383,3 +383,9 @@ dt { font-size: 11px; color: var(--muted); } dd { margin: 0; font-weight: 600; }
 .personal-readings { max-height:180px; overflow:auto; font-size:13px; }
 .personal-form button { align-self:end; }
 @media(max-width:440px){.tabs button { flex:0 0 auto; padding-inline:8px; }}
+
+.ledger-backup textarea { width:100%; min-width:0; resize:vertical; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px; }
+.ledger-backup label { display:grid; gap:5px; min-width:0; white-space:normal; }
+.ledger-backup .check { display:flex; align-items:flex-start; }
+.advanced-economics .comparison-table td { white-space:normal; }
+.personal-dashboard [data-ledger-conflict] { flex-wrap:wrap; }

@@ -16,3 +16,25 @@ test("closing without confirmed final reading has no actual cost or waste",()=>{
 test("confirmed closing economics distinguish early stop and expiry",()=>{const l=closeEntry(ledger,"a",today,10,today)!;assert.deepEqual(finalEconomics(l.entries[0]),{usedGb:30,remainingGb:10,costPerUsedGb:2000,unusedAtExpiryGb:null});const expired=closeEntry(ledger,"a",entry.expiresOn,10,entry.expiresOn)!;assert.equal(finalEconomics(expired.entries[0])?.unusedAtExpiryGb,10);});
 test("zero consumed quota cannot produce unit cost",()=>{const l=closeEntry(ledger,"a",today,40,today)!;assert.equal(finalEconomics(l.entries[0])?.costPerUsedGb,null);});
 test("closing cannot increase quota or backdate before latest observation",()=>{const l=addReading(ledger,"a",{day:"2026-11-30",remainingGb:10},today)!;assert.equal(closeEntry(l,"a","2026-11-29",5,today),null);assert.equal(closeEntry(l,"a",today,11,today),null);});
+
+import {historicalEconomics} from "./model.ts";
+import {exportLedger,importLedger,storageChanged} from "./backup.ts";
+test("weighted historical economics includes only confirmed records and distinguishes coverage",()=>{
+  const e1={...entry,closedOn:today,finalGb:10};
+  const e2={...entry,id:"b",price:20000,initialGb:10,closedOn:today,finalGb:0};
+  const e3={...entry,id:"c",price:100000,closedOn:today,finalGb:null};
+  const h=historicalEconomics({version:1,entries:[e1,e2,e3]},"2026-11");
+  assert.equal(h.count,3);assert.equal(h.known,2);assert.equal(h.weightedCost,2000);assert.equal(h.utilization,0.8);assert.equal(h.expiryKnown,0);
+});
+test("history unknown and zero consumption never invent weighted costs",()=>{
+  assert.equal(historicalEconomics(ledger,"2026-11").weightedCost,null);
+  const closed={...entry,closedOn:today,finalGb:40};
+  assert.equal(historicalEconomics({version:1,entries:[closed]},"2026-11").weightedCost,null);
+});
+test("backup roundtrip strict schema, malformed or oversized input rejected",()=>{
+  assert.deepEqual(importLedger(exportLedger(ledger),today),ledger);
+  for(const raw of ["","null","{}",JSON.stringify({version:2,entries:[]})," ".repeat(512001),JSON.stringify({version:1,entries:[entry,entry]})])assert.equal(importLedger(raw,today),null);
+});
+test("storage conflict detection includes deletion and replacement",()=>{
+  assert.equal(storageChanged("old","new"),true);assert.equal(storageChanged("old",null),true);assert.equal(storageChanged(null,"new"),true);assert.equal(storageChanged("old","old"),false);assert.equal(storageChanged(undefined,null),false);
+});

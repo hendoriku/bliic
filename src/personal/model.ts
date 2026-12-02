@@ -87,6 +87,7 @@ export function forecast(e:Entry,today:string){
   if(elapsed<=0||age<0||age>7||used<=0)return null;
   const rate=used/elapsed;
   const projectedDays=Math.max(0,last.remainingGb/rate-age);
+  if(!Number.isFinite(rate)||rate<=0||!Number.isFinite(projectedDays))return null;
   const validityDays=dayNumber(e.expiresOn)!-dayNumber(today)!;
   return {rate,projectedDays,validityDays,limitedBy:projectedDays<validityDays?"quota":projectedDays>validityDays?"validity":"both",from:first.day,to:last.day};
 }
@@ -94,5 +95,21 @@ export function forecast(e:Entry,today:string){
 export function finalEconomics(e:Entry){
   if(e.closedOn===null||e.initialGb===null||e.finalGb===null)return null;
   const used=e.initialGb-e.finalGb;
-  return {usedGb:used,remainingGb:e.finalGb,costPerUsedGb:used>0?e.price/used:null,unusedAtExpiryGb:e.closedOn===e.expiresOn?e.finalGb:null};
+  const rate=used>0?e.price/used:null;
+  return {usedGb:used,remainingGb:e.finalGb,costPerUsedGb:rate!==null&&Number.isFinite(rate)?rate:null,unusedAtExpiryGb:e.closedOn===e.expiresOn?e.finalGb:null};
+}
+
+/** Cohort by purchase month; show coverage instead of averaging incomparable or unknown unit costs. */
+export function historicalEconomics(ledger:Ledger,month:string){
+  const entries=ledger.entries.filter(e=>e.purchasedOn.startsWith(month+"-"));
+  let known=0,cost=0,used=0,initial=0,expiryKnown=0,unused=0;
+  for(const e of entries){
+    const economics=finalEconomics(e);
+    if(!economics)continue;
+    known++;cost+=e.price;used+=economics.usedGb;initial+=e.initialGb!;
+    if(economics.unusedAtExpiryGb!==null){expiryKnown++;unused+=economics.unusedAtExpiryGb;}
+  }
+  const rate=used>0?cost/used:null;
+  return {count:entries.length,known,cost,used,initial,expiryKnown,unused,
+    weightedCost:rate!==null&&Number.isFinite(rate)?rate:null,utilization:initial>0?used/initial:null};
 }
