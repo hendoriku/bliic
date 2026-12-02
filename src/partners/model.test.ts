@@ -6,7 +6,7 @@ const q:Query={catalogue:"ibp",brand:"",available:false,sort:""};
 test("public playground only builds approved fixed origin and GET catalogue routes",()=>{
  assert.equal(publicQuery(q),"https://babelii.diofis.net/public-api/v1/catalogue/ibp");
  for(const catalogue of ["../../api/h2h/v1","https://evil.test","products"])assert.equal(publicQuery({...q,catalogue} as Query),null);
- assert.equal(publicQuery({...q,sort:"arbitrary"} as Query),null);
+ assert.equal(publicQuery({...q,sort:"arbitrary"} as unknown as Query),null);
 });
 test("query values encoded as data, not route or shell input",()=>{
  const raw="XL' & /?x=1";
