@@ -134,6 +134,15 @@ try {
   await send("Page.navigate", { url: origin + "/#katalog" });
   await check("cold load and catalogue", "document.querySelector('.count')?.textContent.includes('24 paket')");
   await check("single initial request", "window.__bliicSmoke.calls === 1");
+  await evaluate("document.querySelector('#tab-mitra').click();true");
+  await check("partner centre reuses catalogue without new request","document.querySelector('[data-partner-count]')?.dataset.partnerCount==='24' && window.__bliicSmoke.calls===1 && location.hash==='#mitra'");
+  await check("partner contact is explicit and official","document.querySelector('[data-partner-contact]')?.href==='https://babelii.diofis.net/contact' && !document.querySelector('[data-buy-link]')");
+  await evaluate("(() => {const s=document.querySelector('#partner-catalogue');s.value='electric-quota';s.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#partner-available').click();return true;})()");
+  await check("public playground generates safe read-only URL","document.querySelector('[data-partner-api-open]')?.href==='https://babelii.diofis.net/public-api/v1/catalogue/electric-quota?available=1' && window.__bliicSmoke.calls===1");
+  await evaluate("(() => {const s=document.querySelector('#partner-language');s.value='python';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+  await check("partner multilingual snippets are local","document.querySelector('[data-partner-code]')?.textContent.includes('urllib.request') && window.__bliicSmoke.calls===1");
+  await evaluate("document.querySelector('#tab-katalog').click();true");
+  await check("consumer catalogue preserved after partner navigation","document.querySelector('.count')?.textContent.includes('24 paket')");
   await check("safe checkout link", "!!document.querySelector('a[data-buy-link][href^=\"https://babelii.diofis.net/guest/order?product_code=SMOKE\"]')");
   await evaluate("document.querySelector('#tab-katalog').focus(); document.querySelector('#tab-katalog').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
   await check("keyboard tab navigation", "document.activeElement?.id === 'tab-rekomendasi' && document.querySelector('#active-panel').getAttribute('aria-labelledby') === 'tab-rekomendasi' && !!document.querySelector('.form')");
@@ -267,6 +276,8 @@ try {
   await evaluate("document.querySelector('.local-data-controls summary').click(); true");
   await evaluate("Array.from(document.querySelectorAll('.local-data-controls button')).find(b=>b.textContent==='Hapus watchlist').click(); true");
   await check("offline watchlist deletion", "localStorage.getItem('bliic:watchlist:v1')===null");
+  await evaluate("document.querySelector('#tab-mitra').click();true");
+  await check("partner docs available with expired offline catalogue","!!document.querySelector('[data-partner-no-snapshot]') && !!document.querySelector('[data-partner-code]') && window.__bliicSmoke.calls===0");
   await evaluate("document.querySelector('#tab-saya').click(); true");
   await check("personal ledger works with expired catalogue offline","!!document.querySelector('.personal-dashboard') && !document.querySelector('.state.error') && window.__bliicSmoke.calls===0");
   await evaluate("document.querySelector('#personal-add').click(); true");
@@ -356,7 +367,7 @@ try {
   await evaluate("document.querySelector('.advanced-economics summary').click();true");
   // 320px mobile layout: no page-wide horizontal overflow; inner comparison scrolling is permitted.
   await send("Emulation.setDeviceMetricsOverride",{width:320,height:800,deviceScaleFactor:1,mobile:true});
-  for(const tab of ["katalog","rekomendasi","bantu","operator","saya"]){
+  for(const tab of ["katalog","rekomendasi","bantu","operator","saya","mitra"]){
     await evaluate("document.querySelector('#tab-"+tab+"').click(); true");
     await check("320px layout "+tab,"document.querySelector('#tab-"+tab+"')?.getAttribute('aria-selected')==='true' && window.innerWidth===320 && document.documentElement.scrollWidth<=321");
   }

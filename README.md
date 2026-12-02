@@ -1,6 +1,20 @@
 # Bli.ic by Babelii
 
-Internet Package Calculator: web app (Vite + React + TypeScript) yang juga dibungkus menjadi aplikasi Android dengan Capacitor.
+**Internet Package & Catalogue Intelligence — public reference client for Babelii.**
+
+Bli.ic helps consumers compare internet packages and demonstrates how developers can build useful products with Babelii's standardized public catalogue. It is also a discovery point for businesses interested in discussing server-to-server (H2H) cooperation.
+
+[Try Bli.ic](https://bliic.diofis.net/) · [Developer & partner guide](docs/partners/README.md) · [Public catalogue integration](docs/integration/quickstart.md) · [Contact Babelii](https://babelii.diofis.net/contact)
+
+- **Consumers:** compare packages, estimate nominal internet costs, and manage manual personal records (availability depends on the released version).
+- **Developers:** inspect a reference implementation, explore the read-only public catalogue, and learn responsible caching and validation.
+- **Businesses:** evaluate the catalogue and discuss integration needs. Public prices are not wholesale quotations. H2H transactional access is separately qualified and approved; no credentials, automatic signup or public transactional sandbox are provided here.
+
+**Bahasa Indonesia:** Bli.ic adalah aplikasi pembanding paket internet sekaligus demonstrasi pemanfaatan katalog publik Babelii. Calon mitra dapat mempelajari struktur data dan membahas integrasi H2H melalui kontak Babelii.
+
+The Phase III Developer Center (#mitra) is a development candidate, not a claim that the live website has been upgraded. Public source visibility is not an open-source license; reuse permissions are not granted by this README. A license decision is pending.
+
+Web app: Vite + React + TypeScript, Android wrapper: Capacitor.
 
 ## Web
 
@@ -25,8 +39,10 @@ Tab aktif mengikuti bagian `#` pada URL, jadi bisa dibagikan sebagai tautan:
 | `https://bliic.diofis.net/#rekomendasi` | Rekomendasi |
 | `https://bliic.diofis.net/#bantu` | Bantu Pilih |
 | `https://bliic.diofis.net/#operator` | Operator (pemilih operator) |
+| `#saya` | Internet Saya (Phase II candidate) |
+| `#mitra` | Developer Center (Phase III candidate) |
 
-Nilai yang tidak dikenal jatuh ke Bantu Pilih. Aplikasi yang dipasang di layar HP (PWA) juga punya pintasan tekan-lama ke keempat tab.
+Nilai yang tidak dikenal jatuh ke Bantu Pilih. Aplikasi yang dipasang di layar HP (PWA) juga punya pintasan tekan-lama ke tab konsumen yang tersedia pada versi terpasang.
 
 ## Android (APK)
 
@@ -83,3 +99,5 @@ Decision Center connects personal and household records with an explicitly chose
 Phase II consolidation adds status filtering and bounded raw recovery for unsupported personal ledger data. Security-probe is a maintainer-only CI experiment, not an approved dependency change or release. Normal audit remains enforced.
 
 Pareto filtering uses an exact sorted prefix-minimum scan; equal objective vectors retain distinct identities. Personal dashboard memoizes derived scoped data. Dependency probe must include tracked fixtures and complete candidate acceptance before promotion.
+
+Phase III: see [partner roadmap](docs/partners/roadmap.md). The Developer Center uses the existing IBP snapshot; its request builder never makes an automatic network request. Statistics cover visible fixed-price rows, not the entire platform or supplier inventory.

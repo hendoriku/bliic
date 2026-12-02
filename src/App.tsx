@@ -29,6 +29,7 @@ import { useWatchlist } from "./shortlist/useWatchlist.ts";
 import { Explorer } from "./explorer/Explorer.tsx";
 import { OperatorAdvisor } from "./OperatorAdvisor.tsx";
 import { Wizard } from "./Wizard.tsx";
+import { PartnerCenter } from "./partners/PartnerCenter.tsx";
 
 const client = new ApiClient({
   baseUrl: import.meta.env.VITE_API_BASE_URL ?? "https://babelii.diofis.net/public-api/v1",
@@ -242,7 +243,7 @@ export function App() {
           <img className="logo" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" width={28} height={28} />
           Bli.ic <span>by Babelii</span>
         </h1>
-        <p className="subtitle">Internet Package Calculator</p>
+        <p className="subtitle">Internet Package Calculator · <a href="#mitra" onClick={e=>{e.preventDefault();setTab("mitra");}}>Build with Babelii</a></p>
         <nav className="tabs" role="tablist" aria-label="Navigasi utama" onKeyDown={e => {
           const next = nextTab(tab, e.key);
           if (next === null) return;
@@ -255,6 +256,7 @@ export function App() {
           <button type="button" id="tab-bantu" role="tab" aria-controls="active-panel" tabIndex={tab === "bantu" ? 0 : -1} aria-selected={tab === "bantu"} onClick={() => setTab("bantu")}><WandSparkles size={16} aria-hidden />Bantu Pilih</button>
           <button type="button" id="tab-operator" role="tab" aria-controls="active-panel" tabIndex={tab === "operator" ? 0 : -1} aria-selected={tab === "operator"} onClick={() => setTab("operator")}><RadioTower size={16} aria-hidden />Operator</button>
           <button type="button" id="tab-saya" role="tab" aria-controls="active-panel" tabIndex={tab === "saya" ? 0 : -1} aria-selected={tab === "saya"} onClick={() => setTab("saya")}>Internet Saya</button>
+          <button type="button" id="tab-mitra" role="tab" aria-controls="active-panel" tabIndex={tab==="mitra"?0:-1} aria-selected={tab==="mitra"} onClick={()=>setTab("mitra")}>Mitra</button>
         </nav>
       </header>
 
@@ -262,7 +264,7 @@ export function App() {
         <ShellUpdateNotice/>
         {watch.blocked&&<div className="catalogue-status" role="alert" data-watch-storage-blocked=""><div>{watch.status==="conflict"?"Watchlist berubah di penyimpanan. Muat ulang sebelum mengedit.":"Watchlist tidak valid; data lama tidak ditimpa."}</div><div className="tool-actions"><button type="button" className="tbtn" id="watch-storage-reload" onClick={()=>{watch.reload();setConfirmWatchReset(false);}}>Muat ulang watchlist</button>{watch.status==="corrupt"&&<><button type="button" className="tbtn" id="watch-reset-request" onClick={()=>setConfirmWatchReset(v=>!v)}>Hapus data watchlist rusak</button>{confirmWatchReset&&<button type="button" className="tbtn" id="watch-reset-confirm" onClick={()=>{if(watch.clear())setConfirmWatchReset(false);}}>Konfirmasi hapus permanen</button>}</>}</div></div>}
         <div id="active-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-        {tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null} catalogueReady={usable} onPlan={p=>{setPendingPlan(p);setTab("rekomendasi");}}/>:<>
+        {tab==="mitra"?<PartnerCenter items={load.kind==="ok"&&usable?load.items:null} at={load.kind==="ok"&&usable?load.at:null} online={online} stale={!!checkoutBlock}/>:tab==="saya"?<PersonalDashboard store={ledger} today={localDay(new Date(now))} budget={profile.profile?.horizonDays===30?profile.profile.budget:null} catalogueReady={usable} onPlan={p=>{setPendingPlan(p);setTab("rekomendasi");}}/>:<>
         {load.kind === "loading" && <p className="state" role="status">Memuat paket…</p>}
         {load.kind === "error" && (
           <div className="state error" role="alert">
@@ -326,6 +328,7 @@ export function App() {
 
       {/* Mengikuti footer website Babelii: satu baris kecil, rata tengah, warna redup. */}
       <footer className="foot">
+        <p><a href="#mitra" onClick={e=>{e.preventDefault();setTab("mitra");}}>Developer &amp; Mitra</a> · <a href="https://github.com/hendoriku/bliic" target="_blank" rel="noopener noreferrer">GitHub</a></p>
         <p>&copy; {new Date().getFullYear()} Babelii - Kiosk &amp; PPOB. All rights reserved.</p>
       </footer>
     </div>
