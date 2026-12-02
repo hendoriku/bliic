@@ -28,7 +28,7 @@ export function personalInsights(ledger:Ledger,month:string,today:string,budget:
     expiryKnown++;unused+=x.unusedAtExpiryGb;initial+=e.initialGb;
     if(x.unusedAtExpiryGb/e.initialGb>=0.2)highUnused++;
   }
-  const attention=ledger.entries.flatMap(e=>{
+  const attention=ledger.entries.flatMap<{id:string;name:string;days:number;kind:"estimated-quota"|"expiry"}>(e=>{
     if(packageStatus(e,today)!=="active")return [];
     const validity=dayNumber(e.expiresOn)!-dayNumber(today)!;
     const prediction=forecast(e,today);
