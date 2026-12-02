@@ -10,11 +10,31 @@ export function dominates(a:CostPlan,b:CostPlan):boolean{
 export function frontier(items:readonly IbpItem[],input:PlanInput){
   if(!validPlanInput(input))return {valid:false,eligible:0,plans:[],frontier:[]};
   const plans=planCosts(items,input,Math.max(1,items.length));
-  // Sorted by all objectives: a later plan cannot strictly dominate an earlier one.
-  // Maintain only non-dominated points; ties retain product identities.
+  return {valid:true,eligible:plans.length,plans,frontier:sortedFrontier(plans)};
+}
+/** Plans are already sorted by cost, purchase count, unused quota and stable code.
+ * Exact O(n log n) dominance scan: a prefix minimum over compressed purchase counts.
+ * Equal objective vectors are processed together, so identical tradeoffs survive.
+ */
+function sortedFrontier(plans:readonly CostPlan[]):CostPlan[]{
+  const counts=[...new Set(plans.map(p=>p.purchases))].sort((a,b)=>a-b);
+  const ranks=new Map(counts.map((count,i)=>[count,i+1]));
+  const tree=Array<number>(counts.length+1).fill(Infinity);
   const best:CostPlan[]=[];
-  for(const p of plans)if(!best.some(b=>dominates(b,p)))best.push(p);
-  return {valid:true,eligible:plans.length,plans,frontier:best};
+  for(let start=0;start<plans.length;){
+    const p=plans[start];
+    let end=start+1;
+    while(end<plans.length&&plans[end].totalCost===p.totalCost&&plans[end].purchases===p.purchases&&plans[end].unusedGb===p.unusedGb)end++;
+    const rank=ranks.get(p.purchases)!;
+    let minimum=Infinity;
+    for(let i=rank;i>0;i-=i&-i)minimum=Math.min(minimum,tree[i]);
+    if(minimum>p.unusedGb){
+      for(let i=start;i<end;i++)best.push(plans[i]);
+      for(let i=rank;i<tree.length;i+=i&-i)tree[i]=Math.min(tree[i],p.unusedGb);
+    }
+    start=end;
+  }
+  return best;
 }
 export const SAMPLE_USAGE=[0.1,0.25,0.5,1,2,3,5,10,20,50,100] as const;
 export type Sample={dailyGb:number;a:CostPlan|null;b:CostPlan|null;winner:"a"|"b"|"tie"|"unknown";difference:number|null};

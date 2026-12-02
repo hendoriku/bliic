@@ -45,3 +45,22 @@ test("comparison choices bounded and unique",()=>{
   const r=frontier(Array.from({length:80},(_,i)=>item(String(i),1000+i,10)),input);
   const choices=comparisonChoices(r);assert.ok(choices.length<=28);assert.equal(new Set(choices.map(p=>p.item.code)).size,choices.length);
 });
+
+test("optimized frontier exactly matches quadratic oracle across deterministic catalogues",()=>{
+ let state=1729;
+ const next=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state;};
+ for(let trial=0;trial<24;trial++){
+   const catalogue=Array.from({length:160},(_,i)=>item("P"+i,1000+(next()%20)*1000,1+next()%50,1+next()%30));
+   catalogue.push({...catalogue[0],code:"equal-a"},{...catalogue[0],code:"equal-b"});
+   const scenario={dailyGb:0.1+(next()%50)/10,horizonDays:[7,30,90][trial%3],...(trial%2?{budget:100000}:{} )};
+   const result=frontier(catalogue,scenario);
+   const oracle=result.plans.filter(p=>!result.plans.some(q=>dominates(q,p)));
+   assert.deepEqual(result.frontier.map(p=>p.item.code),oracle.map(p=>p.item.code));
+ }
+});
+test("large equal objective group preserves all distinct identities",()=>{
+ const r=frontier(Array.from({length:4000},(_,i)=>item("P"+i,10000,30)),input);
+ assert.equal(r.frontier.length,4000);
+ assert.equal(r.eligible,4000);
+ assert.deepEqual(r.frontier.map(p=>p.item.code),r.plans.map(p=>p.item.code));
+});

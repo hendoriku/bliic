@@ -1,7 +1,7 @@
 import {useMemo,useState} from "react";
 import {gb,rupiah,rupiahPrecise} from "../format.ts";
 import type {UsageProfile} from "../profile/model.ts";
-import type {Ledger} from "./model.ts";
+import {scopedLedger,type Ledger} from "./model.ts";
 import {availableBudget,eligibleRenewalEntry,householdRows,observedDaily,renewalCandidates,renewalSeed} from "./decision.ts";
 
 export function DecisionCenter({ledger,scope,month,today,budget,defaultBudget,catalogueReady,onPlan}:{ledger:Ledger;scope:string;month:string;today:string;budget:number|null;defaultBudget:number|null;catalogueReady:boolean;onPlan:(p:UsageProfile)=>void}){
@@ -10,9 +10,9 @@ export function DecisionCenter({ledger,scope,month,today,budget,defaultBudget,ca
 }
 function DecisionBody({ledger,scope,month,today,budget,defaultBudget,catalogueReady,onPlan}:{ledger:Ledger;scope:string;month:string;today:string;budget:number|null;defaultBudget:number|null;catalogueReady:boolean;onPlan:(p:UsageProfile)=>void}){
   const [source,setSource]=useState(""),[daily,setDaily]=useState(""),[horizon,setHorizon]=useState("30"),[cap,setCap]=useState(""),[operator,setOperator]=useState("");
-  const scoped=useMemo(()=>scope==="all"?ledger:{...ledger,entries:ledger.entries.filter(e=>(e.profileId??"personal")===scope)},[ledger,scope]);
+  const scoped=useMemo(()=>scopedLedger(ledger,scope),[ledger,scope]);
   const candidates=useMemo(()=>renewalCandidates(scoped,today),[scoped,today]);
-  const rows=useMemo(()=>householdRows(ledger,month,today,defaultBudget),[ledger,month,today,defaultBudget]);
+  const rows=useMemo(()=>scope==="all"?householdRows(ledger,month,today,defaultBudget):[],[ledger,month,today,defaultBudget,scope]);
   const entry=eligibleRenewalEntry(ledger,scope,source,today);
   const chosen=candidates.find(c=>c.entry.id===entry?.id);
   const observed=entry?observedDaily(entry,today):null;

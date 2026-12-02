@@ -79,6 +79,7 @@ export function normalizeItem(raw: unknown): IbpItem | null {
   const volumeGb = positive(o.volume_gb);
   const validityDays = positive(o.validity_days);
   const ratePerGbDay = positive(o.rate_per_gb_day);
+  const unit=ratePerGbDay??(volumeGb&&validityDays?positive(price/volumeGb/validityDays):null);
   return {
     code,
     name,
@@ -96,7 +97,7 @@ export function normalizeItem(raw: unknown): IbpItem | null {
     badges: Array.isArray(o.badges) ? o.badges.map(badgeLabel) : [],
     buyUrl: safeBuyUrl(o.buy_url, code),
     days: durationDays({ validityDays, name }),
-    unit: ratePerGbDay !== null ? ratePerGbDay : volumeGb && validityDays ? price / volumeGb / validityDays : null,
+    unit,
     search: `${name} ${code}`.toLowerCase(),
   };
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo,useState } from "react";
 import { LedgerBackup } from "./LedgerBackup.tsx";
 import { PersonalInsights } from "./PersonalInsights.tsx";
 import { DecisionCenter } from "./DecisionCenter.tsx";
@@ -19,16 +19,16 @@ export function PersonalDashboard({store,today,budget,catalogueReady,onPlan}:{st
   const [profileForm,setProfileForm]=useState(false);
   const [editProfile,setEditProfile]=useState(false);
   const [deleteProfile,setDeleteProfile]=useState(false);
-  const profiles=profilesOf(store.ledger,budget);
+  const profiles=useMemo(()=>profilesOf(store.ledger,budget),[store.ledger,budget]);
   const scope=selected==="all"||profiles.some(p=>p.id===selected)?selected:DEFAULT_PROFILE;
   const selectedProfile=profiles.find(p=>p.id===scope);
-  const scoped=scopedLedger(store.ledger,scope);
+  const scoped=useMemo(()=>scopedLedger(store.ledger,scope),[store.ledger,scope]);
   const scopedBudget=scope==="all"?householdBudget(store.ledger,budget):selectedProfile?.monthlyBudget??null;
-  const totals=expenseSummary(scoped,month,scopedBudget);
-  const history=historicalEconomics(scoped,month);
-  const active=scoped.entries.filter(e=>packageStatus(e,today)==="active");
+  const totals=useMemo(()=>expenseSummary(scoped,month,scopedBudget),[scoped,month,scopedBudget]);
+  const history=useMemo(()=>historicalEconomics(scoped,month),[scoped,month]);
+  const active=useMemo(()=>scoped.entries.filter(e=>packageStatus(e,today)==="active"),[scoped,today]);
   const canWrite=store.status!=="corrupt"&&store.status!=="conflict";
-  const sorted=scoped.entries.filter(e=>entryFilter==="all"||packageStatus(e,today)===entryFilter).sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id));
+  const sorted=useMemo(()=>scoped.entries.filter(e=>entryFilter==="all"||packageStatus(e,today)===entryFilter).sort((a,b)=>Number(packageStatus(b,today)==="active")-Number(packageStatus(a,today)==="active")||b.purchasedOn.localeCompare(a.purchasedOn)||a.id.localeCompare(b.id)),[scoped,today,entryFilter]);
   return <section className="personal-dashboard">
     <h2 className="h2">Internet Saya</h2>
     <p className="planner-muted">Catatan manual untuk kebutuhan pribadi, keluarga atau perangkat yang Anda beri label sendiri. Tidak membaca konsumsi perangkat, tidak mengakses akun operator, dan bukan bukti transaksi Babelii. Data hanya tersimpan di perangkat ini.</p>

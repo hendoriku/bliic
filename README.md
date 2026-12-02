@@ -81,3 +81,5 @@ Visual analytics adds recorded price markers (not interpolated prices), six-mont
 Decision Center connects personal and household records with an explicitly chosen renewal simulation. It transfers input to the existing cost planner without changing saved recommendation preferences, combining quota, or scheduling purchases. Observed consumption and remaining current-month budget are optional explicit inputs.
 
 Phase II consolidation adds status filtering and bounded raw recovery for unsupported personal ledger data. Security-probe is a maintainer-only CI experiment, not an approved dependency change or release. Normal audit remains enforced.
+
+Pareto filtering uses an exact sorted prefix-minimum scan; equal objective vectors retain distinct identities. Personal dashboard memoizes derived scoped data. Dependency probe must include tracked fixtures and complete candidate acceptance before promotion.

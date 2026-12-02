@@ -47,7 +47,9 @@ try{
   cpSync(join(root,"android"),join(scratch,"android"),{recursive:true,filter:path=>!/(^|[\\/])(build|\.gradle|\.idea)([\\/]|$)/.test(path)});
   rmSync(join(scratch,"capacitor.config.json"));
   cpSync(join(root,"capacitor.config.ts"),join(scratch,"capacitor.config.ts"));
-  for(const dir of ["src","public","scripts"])cpSync(join(root,dir),join(scratch,dir),{recursive:true});
+  rmSync(join(scratch,"dist"),{recursive:true,force:true});
+  for(const dir of ["src","public","scripts","fixtures"])cpSync(join(root,dir),join(scratch,dir),{recursive:true});
+  assert.ok(existsSync(join(scratch,"fixtures/ibp.sample.json")),"Tracked catalogue test fixture missing");
   for(const file of ["index.html","vite.config.ts","tsconfig.json"])cpSync(join(root,file),join(scratch,file));
   run("candidate-unit",["npm","test"]);
   run("candidate-build",["npm","run","build"]);
