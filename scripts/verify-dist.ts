@@ -44,6 +44,13 @@ const integrity=JSON.parse(integrityMatch[1]) as Record<string,string>;
 assert.equal(Object.keys(integrity).length,shell.length);
 for(const file of shell){assert.ok(!/^https?:|^\//i.test(file));const path=asset(file);assert.equal(integrity[file],"sha256-"+createHash("sha256").update(readFileSync(path)).digest("base64"),"Integrity mismatch: "+file);}
 for(const link of links.filter(s=>/\.js(?:\?|$)|\.css(?:\?|$)/.test(s)))assert.ok(shell.includes(link.replace(/^\.\//,"").replace(/^\//,"")),"Entry missing from shell: "+link);
+const fontAssets = assets.filter(a => /(?:^|[\\/])sora-latin(?:-ext)?-[^/]+\.woff2$/.test(a.file));
+assert.equal(fontAssets.length, 2, "Missing bundled Sora font subset");
+for (const {file} of fontAssets) {
+  assert.ok(shell.includes(file.replaceAll("\\", "/")), "Font missing from offline shell: " + file);
+  assert.equal(readFileSync(resolve(root, file)).subarray(0, 4).toString(), "wOF2");
+}
+assert.match(readFileSync(asset("licenses/Sora-OFL.txt"), "utf8"), /SIL OPEN FONT LICENSE/);
 const compressed=(ext:string)=>assets.filter(a=>a.file.startsWith("assets"+sep)&&a.file.endsWith(ext)).reduce((sum,a)=>sum+gzipSync(readFileSync(resolve(root,a.file))).length,0);
 const jsGzip=compressed(".js"),cssGzip=compressed(".css");
 assert.ok(jsGzip<=135*1024,"JS gzip budget exceeded: "+jsGzip);
