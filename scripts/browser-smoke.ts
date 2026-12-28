@@ -132,6 +132,8 @@ try {
     "return new Response(JSON.stringify({data, meta:{total:data.length}}),{status:200,headers:{'Content-Type':'application/json','ETag':'\"smoke-v1\"'}}); }; })();"
   });
   await send("Page.navigate", { url: origin + "/#katalog" });
+  const soraLoaded = `[...document.fonts].some(font => font.family.replace(/["']/g, '') === 'Sora' && font.status === 'loaded') && getComputedStyle(document.body).fontFamily.startsWith('Sora')`;
+  await check("bundled Sora loads", soraLoaded);
   await check("cold load and catalogue", "document.querySelector('.count')?.textContent.includes('24 paket')");
   await check("single initial request", "window.__bliicSmoke.calls === 1");
   await evaluate("document.querySelector('#tab-mitra').click();true");
@@ -267,6 +269,7 @@ try {
   shellOffline=true;
   await send("Page.navigate", {url:origin+"/?smoke=offline#katalog"});
   await check("offline cold reload serves app shell and cached catalogue", "location.search==='?smoke=offline' && window.__bliicSmoke?.mode==='offline' && window.__bliicSmoke.calls===0 && document.querySelector('.count')?.textContent.includes('24 paket') && document.querySelector('.updated .warn')?.textContent.includes('Tidak ada koneksi')");
+  await check("bundled Sora loads offline", soraLoaded);
   await check("offline cold reload has no checkout links", "!!document.querySelector('[data-checkout-blocked]') && !document.querySelector('a[data-buy-link]')");
   // Modify only the synthetic test profile's IndexedDB; no production data or clock alteration.
   await evaluate("(async()=>{const db=await new Promise((ok,bad)=>{const r=indexedDB.open('bliic');r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error)});await new Promise((ok,bad)=>{const t=db.transaction('cache','readwrite');const s=t.objectStore('cache');const r=s.get('ibp:v7');r.onsuccess=()=>s.put({...r.result,at:Date.now()-4*86400000},'ibp:v7');t.oncomplete=ok;t.onerror=()=>bad(t.error);});db.close();return true;})()");
